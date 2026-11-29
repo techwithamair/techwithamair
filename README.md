@@ -46,7 +46,7 @@ I believe in understanding technology beyond the surface, solving meaningful pro
 
 <div align="center">
 
-<i>A collection of my recently active repositories, automatically updated based on my GitHub activity.</i>
+<i>Featured projects and recently active repositories.</i>
 
 </div>
 
@@ -61,7 +61,7 @@ I believe in understanding technology beyond the surface, solving meaningful pro
 
 </div>
 
-<!-- ================= GITHUB STATS ================= -->
+<!-- ================= GITHUB ANALYTICS ================= -->
 
 ---
 
