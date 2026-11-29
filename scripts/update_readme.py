@@ -4,7 +4,7 @@ import os
 import re
 from pathlib import Path
 from urllib.request import Request, urlopen
-from urllib.parse import quote
+from urllib.parse import urlencode
 from html import escape
 
 
@@ -14,42 +14,54 @@ from html import escape
 
 USERNAME = "techwithamair"
 MAX_REPOS = 6
+CARDS_PER_ROW = 2
+
 README_PATH = Path("README.md")
 
 START_MARKER = "<!-- REPOS:START -->"
 END_MARKER = "<!-- REPOS:END -->"
 
-THEME = (
-    "&bg_color=141a2c"
-    "&title_color=a5b4fc"
-    "&text_color=cbd5e1"
-    "&icon_color=a78bfa"
-    "&border_color=383558"
-    "&border_radius=12"
-    "&show_owner=false"
-    "&show_icons=true"
+CARD_API = (
+    "https://github-readme-stats.vercel.app/api/pin/"
 )
 
+THEME = {
+    "bg_color": "141a2c",
+    "title_color": "a5b4fc",
+    "text_color": "cbd5e1",
+    "icon_color": "a78bfa",
+    "border_color": "383558",
+    "border_radius": "12",
+    "show_owner": "false",
+}
+
 HEADERS = {
-    "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
     "Accept": "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "GitHub-Profile-Updater",
 }
 
+token = os.getenv("GH_TOKEN")
+
+if token:
+    HEADERS["Authorization"] = f"Bearer {token}"
+
 
 # ==========================================
-# FETCH GITHUB REPOSITORIES
+# FETCH REPOSITORIES FROM GITHUB
 # ==========================================
 
 def fetch_repositories():
+
     repositories = []
     page = 1
 
     while True:
+
         url = (
             f"https://api.github.com/users/{USERNAME}/repos"
-            f"?per_page=100&page={page}&sort=pushed"
+            f"?per_page=100&page={page}"
+            "&sort=pushed&direction=desc"
         )
 
         request = Request(url, headers=HEADERS)
@@ -72,6 +84,7 @@ def fetch_repositories():
 # ==========================================
 
 def select_repositories(repositories):
+
     eligible = [
         repo
         for repo in repositories
@@ -94,42 +107,58 @@ def select_repositories(repositories):
 
 
 # ==========================================
-# GENERATE REPOSITORY CARDS
+# GENERATE INDIVIDUAL REPOSITORY CARD
 # ==========================================
 
 def generate_card(repo):
-    name = quote(repo["name"], safe="")
-    link = escape(repo["html_url"], quote=True)
-    alt = escape(repo["name"], quote=True)
 
-    image = (
-        "https://github-readme-stats.vercel.app/api/pin/"
-        f"?username={USERNAME}&repo={name}"
-        f"{THEME}"
+    parameters = {
+        "username": USERNAME,
+        "repo": repo["name"],
+        **THEME,
+    }
+
+    image_url = (
+        CARD_API + "?" + urlencode(parameters)
     )
 
-    image = escape(image, quote=True)
+    link = escape(
+        repo["html_url"],
+        quote=True,
+    )
+
+    image_url = escape(
+        image_url,
+        quote=True,
+    )
+
+    alt_text = escape(
+        repo["name"],
+        quote=True,
+    )
 
     return (
         f'<a href="{link}">\n'
         f'  <img width="48%" '
-        f'src="{image}" '
-        f'alt="{alt}"/>\n'
+        f'src="{image_url}" '
+        f'alt="{alt_text}"/>\n'
         f'</a>'
     )
 
 
 # ==========================================
-# ARRANGE CARDS IN ROWS
+# ARRANGE CARDS INTO ROWS
 # ==========================================
 
 def generate_repository_section(repositories):
+
     if not repositories:
+
         return (
-            f"{START_MARKER}\n"
-            "<p align=\"center\">"
+            f"{START_MARKER}\n\n"
+            '<p align="center">'
             "New projects coming soon."
-            "</p>\n"
+            "</p>\n\n"
             f"{END_MARKER}"
         )
 
@@ -140,8 +169,13 @@ def generate_repository_section(repositories):
 
     rows = []
 
-    for index in range(0, len(cards), 2):
-        row_cards = cards[index:index + 2]
+    for index in range(
+        0, len(cards), CARDS_PER_ROW
+    ):
+
+        row_cards = cards[
+            index:index + CARDS_PER_ROW
+        ]
 
         row = (
             '<p align="center">\n'
@@ -159,11 +193,13 @@ def generate_repository_section(repositories):
 
 
 # ==========================================
-# UPDATE README
+# UPDATE README SAFELY
 # ==========================================
 
 def update_readme(repository_section):
+
     if not README_PATH.exists():
+
         raise FileNotFoundError(
             "README.md was not found."
         )
@@ -171,6 +207,16 @@ def update_readme(repository_section):
     original = README_PATH.read_text(
         encoding="utf-8"
     )
+
+    if (
+        original.count(START_MARKER) != 1
+        or original.count(END_MARKER) != 1
+    ):
+
+        raise ValueError(
+            "Repository section markers are "
+            "missing or duplicated."
+        )
 
     pattern = (
         re.escape(START_MARKER)
@@ -186,12 +232,13 @@ def update_readme(repository_section):
     )
 
     if count != 1:
+
         raise ValueError(
-            "Repository markers are missing "
-            "or duplicated in README.md."
+            "Unable to locate repository section."
         )
 
     if updated == original:
+
         print("README is already up to date.")
         return
 
@@ -204,36 +251,50 @@ def update_readme(repository_section):
 
 
 # ==========================================
-# MAIN
+# MAIN PROGRAM
 # ==========================================
 
 def main():
+
+    print("=" * 50)
+    print("GitHub Profile Repository Updater")
+    print("=" * 50)
+
     print(f"Fetching repositories for {USERNAME}...")
 
     repositories = fetch_repositories()
 
     print(
-        f"Found {len(repositories)} repositories."
+        f"Total repositories found: "
+        f"{len(repositories)}"
     )
 
     selected = select_repositories(repositories)
 
     print(
-        f"Selected {len(selected)} repositories."
+        f"Repositories selected: "
+        f"{len(selected)}"
     )
 
+    print("\nSelected repositories:\n")
+
     for repo in selected:
+
         print(
-            f"  - {repo['name']} | "
-            f"Language: {repo['language'] or 'Unknown'} | "
-            f"Stars: {repo['stargazers_count']}"
+            f"- {repo['name']} | "
+            f"Language: "
+            f"{repo['language'] or 'Unknown'} | "
+            f"Stars: {repo['stargazers_count']} | "
+            f"Forks: {repo['forks_count']}"
         )
 
-    section = generate_repository_section(selected)
+    section = generate_repository_section(
+        selected
+    )
 
     update_readme(section)
 
-    print("Profile update completed successfully.")
+    print("\nProfile update completed successfully.")
 
 
 if __name__ == "__main__":
