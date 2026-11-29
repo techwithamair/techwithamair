@@ -1,66 +1,119 @@
 
-# Hi, I'm Shaik Amair Ahmed
+<!-- HEADER -->
 
-**Computer Science Undergraduate | SOC Analyst | Software Developer**
+<div align="center">
 
-[Portfolio](https://shaikamairahmed.com/)
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=240&color=0:070b19,50:18234a,100:3c1764&text=Shaik%20Amair%20Ahmed&fontSize=45&fontColor=ffffff&animation=fadeIn&fontAlignY=35&desc=Turning%20Curiosity%20Into%20Code&descAlignY=55&descSize=19"/>
 
-## About Me
+<a href="https://github.com/techwithamair">
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=23&pause=1200&color=A78BFA&center=true&vCenter=true&width=850&lines=Computer+Science+Undergraduate;Software+Engineering+%7C+Cybersecurity;Design.+Develop.+Secure.+Innovate.;Turning+Ideas+Into+Reality;Always+Learning.+Always+Building."/>
+</a>
 
-I'm a Computer Science undergraduate at Louisiana Tech University with interests in software engineering, cybersecurity, and emerging technologies.
+<br>
 
-I'm passionate about understanding how technology works, solving complex problems, and building reliable, scalable, and secure software that creates real-world impact.
+<a href="https://shaikamairahmed.com/">
+  <img src="https://img.shields.io/badge/Portfolio-31234F?style=for-the-badge&logo=googlechrome&logoColor=white"/>
+</a>
+<a href="https://www.linkedin.com/in/shaikamairahmed/">
+  <img src="https://img.shields.io/badge/LinkedIn-31234F?style=for-the-badge&logo=linkedin&logoColor=white"/>
+</a>
+<a href="https://github.com/techwithamair">
+  <img src="https://img.shields.io/badge/GitHub-31234F?style=for-the-badge&logo=github&logoColor=white"/>
+</a>
+<a href="mailto:shaikamairahmed89@gmail.com">
+  <img src="https://img.shields.io/badge/Email-31234F?style=for-the-badge&logo=gmail&logoColor=white"/>
+</a>
+
+<br>
+
+<img src="https://img.shields.io/github/followers/techwithamair?style=flat-square&color=8b5cf6&label=Followers"/>
+<img src="https://img.shields.io/github/stars/techwithamair?style=flat-square&color=8b5cf6&label=Total%20Stars"/>
+
+</div>
 
 ---
 
-## Repositories
+## ◈ About Me
+
+I'm a Computer Science undergraduate at Louisiana Tech 
+University with interests in software engineering, 
+cybersecurity, and emerging technologies.
+
+I believe in understanding technology beyond the surface, 
+solving meaningful problems, and building reliable, 
+scalable, and secure software.
+
+> Curiosity drives learning. Engineering turns it into impact.
+
+---
+
+## ◈ Repository Showcase
+
+<div align="center">
+
+<i>Automatically updated based on my GitHub activity.</i>
+
+</div>
 
 <!-- REPOS:START -->
-<p align="center">
-<a href="https://github.com/techwithamair/gitgauge">
-  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=gitgauge&amp;theme=github_dark&amp;hide_border=true" alt="gitgauge"/>
-</a>
-<a href="https://github.com/techwithamair/hackerdigest">
-  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=hackerdigest&amp;theme=github_dark&amp;hide_border=true" alt="hackerdigest"/>
-</a>
-</p>
-<p align="center">
-<a href="https://github.com/techwithamair/techwithamair.github.io">
-  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=techwithamair.github.io&amp;theme=github_dark&amp;hide_border=true" alt="techwithamair.github.io"/>
-</a>
-<a href="https://github.com/techwithamair/CrashGuard">
-  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=CrashGuard&amp;theme=github_dark&amp;hide_border=true" alt="CrashGuard"/>
-</a>
-</p>
 <!-- REPOS:END -->
 
-<p align="center">
-  <a href="https://github.com/techwithamair?tab=repositories">View All Repositories</a>
-</p>
+<div align="center">
+
+<a href="https://github.com/techwithamair?tab=repositories">
+  <img src="https://img.shields.io/badge/Explore_All_Repositories-6D28D9?style=for-the-badge&logo=github&logoColor=white"/>
+</a>
+
+</div>
 
 ---
 
-## GitHub Statistics
+## ◈ Engineering Analytics
 
-<p align="center">
-  <img width="48%" src="https://github-readme-stats.vercel.app/api?username=techwithamair&show_icons=true&theme=github_dark&hide_border=true&hide_rank=true"/>
-  <img width="40%" src="https://github-readme-stats.vercel.app/api/top-langs/?username=techwithamair&layout=compact&theme=github_dark&hide_border=true"/>
-</p>
+<div align="center">
 
-<p align="center">
-  <img width="75%" src="https://streak-stats.demolab.com?user=techwithamair&theme=github-dark-blue&hide_border=true"/>
-</p>
+<img height="190" src="https://github-readme-stats.vercel.app/api?username=techwithamair&show_icons=true&hide_rank=true&bg_color=141a2c&title_color=a5b4fc&text_color=cbd5e1&icon_color=a78bfa&border_color=383558&border_radius=12"/>
 
----
+<img height="190" src="https://github-readme-stats.vercel.app/api/top-langs/?username=techwithamair&layout=donut&langs_count=8&bg_color=141a2c&title_color=a5b4fc&text_color=cbd5e1&border_color=383558&border_radius=12"/>
 
-## Contributions
+<br><br>
 
-<p align="center">
-  <img width="100%" src="https://ghchart.rshah.org/techwithamair" alt="GitHub Contribution Calendar"/>
-</p>
+<img width="85%" src="https://streak-stats.demolab.com?user=techwithamair&background=141A2C&border=383558&ring=A78BFA&fire=C084FC&currStreakNum=FFFFFF&sideNums=C4B5FD&currStreakLabel=A78BFA&sideLabels=CBD5E1&dates=94A3B8&border_radius=12"/>
+
+</div>
 
 ---
 
-<p align="center">
-  <a href="https://shaikamairahmed.com/">shaikamairahmed.com</a>
-</p>
+## ◈ Contribution Calendar
+
+<div align="center">
+
+<img width="100%" src="https://ghchart.rshah.org/8b5cf6/techwithamair" alt="GitHub Contribution Calendar"/>
+
+</div>
+
+### Contribution Snake
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/techwithamair/techwithamair/output/snake-dark.svg"/>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/techwithamair/techwithamair/output/snake-light.svg"/>
+  <img alt="GitHub contribution snake" src="https://raw.githubusercontent.com/techwithamair/techwithamair/output/snake-dark.svg"/>
+</picture>
+
+</div>
+
+---
+
+<div align="center">
+
+### Always learning. Always building.
+
+<a href="https://shaikamairahmed.com/">
+  <b>shaikamairahmed.com</b>
+</a>
+
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&height=130&section=footer&color=0:070b19,50:18234a,100:3c1764"/>
+
+</div>
