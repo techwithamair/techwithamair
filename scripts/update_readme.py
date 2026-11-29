@@ -1,7 +1,6 @@
 
 import json
 import os
-import re
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
@@ -16,10 +15,14 @@ USERNAME = "techwithamair"
 MAX_REPOS = 6
 CARDS_PER_ROW = 2
 
-README_PATH = Path("README.md")
+ROOT = Path(__file__).resolve().parents[1]
+README_PATH = ROOT / "README.md"
 
 START_MARKER = "<!-- REPOS:START -->"
 END_MARKER = "<!-- REPOS:END -->"
+
+GRAPHQL_API = "https://api.github.com/graphql"
+REST_API = "https://api.github.com"
 
 CARD_API = (
     "https://github-readme-stats.vercel.app/api/pin/"
@@ -35,67 +38,204 @@ THEME = {
     "show_owner": "false",
 }
 
+TOKEN = (
+    os.getenv("GH_READ_TOKEN")
+    or os.getenv("GH_TOKEN")
+)
+
 HEADERS = {
     "Accept": "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "GitHub-Profile-Updater",
+    "X-GitHub-Api-Version": "2022-11-28",
 }
 
-token = os.getenv("GH_TOKEN")
-
-if token:
-    HEADERS["Authorization"] = f"Bearer {token}"
+if TOKEN:
+    HEADERS["Authorization"] = f"Bearer {TOKEN}"
 
 
 # ==========================================
-# FETCH REPOSITORIES FROM GITHUB
+# API REQUEST HELPER
 # ==========================================
 
-def fetch_repositories():
+def request_json(url, payload=None):
+
+    headers = HEADERS.copy()
+    data = None
+
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+
+    request = Request(
+        url,
+        data=data,
+        headers=headers,
+    )
+
+    with urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+# ==========================================
+# FETCH ACTUAL PINNED REPOSITORIES
+# ==========================================
+
+def fetch_pinned_repositories():
+
+    if not TOKEN:
+        raise RuntimeError(
+            "GitHub token required to fetch pinned repositories."
+        )
+
+    query = """
+    query GetPinnedRepositories($login: String!) {
+      user(login: $login) {
+        pinnedItems(first: 6, types: [REPOSITORY]) {
+          nodes {
+            ... on Repository {
+              name
+              nameWithOwner
+              url
+              description
+              isPrivate
+              isArchived
+              isDisabled
+              isFork
+              pushedAt
+              stargazerCount
+              forkCount
+              owner {
+                login
+              }
+              primaryLanguage {
+                name
+              }
+            }
+          }
+        }
+      }
+    }
+    """
+
+    payload = {
+        "query": query,
+        "variables": {
+            "login": USERNAME,
+        },
+    }
+
+    result = request_json(
+        GRAPHQL_API,
+        payload,
+    )
+
+    if result.get("errors"):
+        raise RuntimeError(
+            f"Unable to retrieve pinned repositories: "
+            f"{result['errors']}"
+        )
+
+    user = result.get("data", {}).get("user")
+
+    if not user:
+        raise RuntimeError(
+            "GitHub user was not found."
+        )
+
+    nodes = user["pinnedItems"]["nodes"]
+    repositories = []
+
+    for repo in nodes:
+
+        if not repo:
+            continue
+
+        if repo["isPrivate"] or repo["isDisabled"]:
+            continue
+
+        if (
+            repo["nameWithOwner"].lower()
+            == f"{USERNAME}/{USERNAME}".lower()
+        ):
+            continue
+
+        repositories.append({
+            "name": repo["name"],
+            "full_name": repo["nameWithOwner"],
+            "owner": repo["owner"]["login"],
+            "html_url": repo["url"],
+            "description": repo["description"],
+            "language": (
+                repo["primaryLanguage"]["name"]
+                if repo["primaryLanguage"]
+                else None
+            ),
+            "stargazers_count": repo["stargazerCount"],
+            "forks_count": repo["forkCount"],
+            "pushed_at": repo["pushedAt"],
+            "pinned": True,
+        })
+
+    return repositories
+
+
+# ==========================================
+# FETCH ALL PUBLIC OWNED REPOSITORIES
+# ==========================================
+
+def fetch_recent_repositories():
 
     repositories = []
     page = 1
 
     while True:
 
+        parameters = urlencode({
+            "per_page": 100,
+            "page": page,
+            "sort": "pushed",
+            "direction": "desc",
+            "type": "owner",
+        })
+
         url = (
-            f"https://api.github.com/users/{USERNAME}/repos"
-            f"?per_page=100&page={page}"
-            "&sort=pushed&direction=desc"
+            f"{REST_API}/users/{USERNAME}/repos"
+            f"?{parameters}"
         )
 
-        request = Request(url, headers=HEADERS)
+        batch = request_json(url)
 
-        with urlopen(request, timeout=30) as response:
-            batch = json.load(response)
+        for repo in batch:
 
-        repositories.extend(batch)
+            if (
+                repo["private"]
+                or repo["fork"]
+                or repo["archived"]
+                or repo["disabled"]
+                or repo["name"].lower()
+                == USERNAME.lower()
+            ):
+                continue
+
+            repositories.append({
+                "name": repo["name"],
+                "full_name": repo["full_name"],
+                "owner": repo["owner"]["login"],
+                "html_url": repo["html_url"],
+                "description": repo["description"],
+                "language": repo["language"],
+                "stargazers_count": repo["stargazers_count"],
+                "forks_count": repo["forks_count"],
+                "pushed_at": repo["pushed_at"],
+                "pinned": False,
+            })
 
         if len(batch) < 100:
             break
 
         page += 1
 
-    return repositories
-
-
-# ==========================================
-# FILTER AND SORT REPOSITORIES
-# ==========================================
-
-def select_repositories(repositories):
-
-    eligible = [
-        repo
-        for repo in repositories
-        if not repo["fork"]
-        and not repo["archived"]
-        and not repo["private"]
-        and not repo["disabled"]
-        and repo["name"].lower() != USERNAME.lower()
-    ]
-
-    eligible.sort(
+    repositories.sort(
         key=lambda repo: (
             repo["pushed_at"] or "",
             repo["stargazers_count"],
@@ -103,20 +243,54 @@ def select_repositories(repositories):
         reverse=True,
     )
 
-    return eligible[:MAX_REPOS]
+    return repositories
 
 
 # ==========================================
-# GENERATE INDIVIDUAL REPOSITORY CARD
+# PRIORITY SELECTION
+# ==========================================
+
+def select_repositories(pinned, recent):
+
+    selected = []
+    seen = set()
+
+    # First priority: actual GitHub pins.
+    # Second priority: recent push activity.
+
+    for repo in pinned + recent:
+
+        identifier = repo["full_name"].lower()
+
+        if identifier in seen:
+            continue
+
+        selected.append(repo)
+        seen.add(identifier)
+
+        if len(selected) >= MAX_REPOS:
+            break
+
+    return selected
+
+
+# ==========================================
+# GENERATE REPOSITORY CARD
 # ==========================================
 
 def generate_card(repo):
 
     parameters = {
-        "username": USERNAME,
+        "username": repo["owner"],
         "repo": repo["name"],
         **THEME,
     }
+
+    # Highlight pinned projects with
+    # a brighter purple border.
+
+    if repo["pinned"]:
+        parameters["border_color"] = "a78bfa"
 
     image_url = (
         CARD_API + "?" + urlencode(parameters)
@@ -150,17 +324,7 @@ def generate_card(repo):
 # ARRANGE CARDS INTO ROWS
 # ==========================================
 
-def generate_repository_section(repositories):
-
-    if not repositories:
-
-        return (
-            f"{START_MARKER}\n\n"
-            '<p align="center">'
-            "New projects coming soon."
-            "</p>\n\n"
-            f"{END_MARKER}"
-        )
+def generate_rows(repositories):
 
     cards = [
         generate_card(repo)
@@ -177,19 +341,64 @@ def generate_repository_section(repositories):
             index:index + CARDS_PER_ROW
         ]
 
-        row = (
+        rows.append(
             '<p align="center">\n'
             + "\n".join(row_cards)
             + "\n</p>"
         )
 
-        rows.append(row)
+    return "\n\n".join(rows)
 
-    return (
-        f"{START_MARKER}\n\n"
-        + "\n\n".join(rows)
-        + f"\n\n{END_MARKER}"
-    )
+
+# ==========================================
+# GENERATE COMPLETE REPOSITORY SECTION
+# ==========================================
+
+def generate_repository_section(repositories):
+
+    pinned = [
+        repo for repo in repositories
+        if repo["pinned"]
+    ]
+
+    recent = [
+        repo for repo in repositories
+        if not repo["pinned"]
+    ]
+
+    sections = [START_MARKER]
+
+    if pinned:
+
+        sections.append(
+            "### 📌 Featured Projects"
+        )
+
+        sections.append(
+            generate_rows(pinned)
+        )
+
+    if recent:
+
+        sections.append(
+            "### Recently Active Repositories"
+        )
+
+        sections.append(
+            generate_rows(recent)
+        )
+
+    if not repositories:
+
+        sections.append(
+            '<p align="center">'
+            "New projects coming soon."
+            "</p>"
+        )
+
+    sections.append(END_MARKER)
+
+    return "\n\n".join(sections)
 
 
 # ==========================================
@@ -199,7 +408,6 @@ def generate_repository_section(repositories):
 def update_readme(repository_section):
 
     if not README_PATH.exists():
-
         raise FileNotFoundError(
             "README.md was not found."
         )
@@ -212,30 +420,26 @@ def update_readme(repository_section):
         original.count(START_MARKER) != 1
         or original.count(END_MARKER) != 1
     ):
-
         raise ValueError(
-            "Repository section markers are "
+            "README repository markers are "
             "missing or duplicated."
         )
 
-    pattern = (
-        re.escape(START_MARKER)
-        + r".*?"
-        + re.escape(END_MARKER)
-    )
+    start = original.index(START_MARKER)
+    end = original.index(END_MARKER)
 
-    updated, count = re.subn(
-        pattern,
-        lambda _: repository_section,
-        original,
-        flags=re.DOTALL,
-    )
-
-    if count != 1:
-
+    if end < start:
         raise ValueError(
-            "Unable to locate repository section."
+            "README markers are in the wrong order."
         )
+
+    end += len(END_MARKER)
+
+    updated = (
+        original[:start]
+        + repository_section
+        + original[end:]
+    )
 
     if updated == original:
 
@@ -256,33 +460,44 @@ def update_readme(repository_section):
 
 def main():
 
-    print("=" * 50)
+    print("=" * 60)
     print("GitHub Profile Repository Updater")
-    print("=" * 50)
+    print("=" * 60)
 
-    print(f"Fetching repositories for {USERNAME}...")
+    print("\nFetching pinned repositories...")
 
-    repositories = fetch_repositories()
-
-    print(
-        f"Total repositories found: "
-        f"{len(repositories)}"
-    )
-
-    selected = select_repositories(repositories)
+    pinned = fetch_pinned_repositories()
 
     print(
-        f"Repositories selected: "
-        f"{len(selected)}"
+        f"Pinned repositories found: {len(pinned)}"
     )
 
-    print("\nSelected repositories:\n")
+    print("\nFetching recently active repositories...")
 
-    for repo in selected:
+    recent = fetch_recent_repositories()
+
+    print(
+        f"Eligible repositories found: {len(recent)}"
+    )
+
+    selected = select_repositories(
+        pinned,
+        recent,
+    )
+
+    print("\nSelected repository order:\n")
+
+    for index, repo in enumerate(selected, 1):
+
+        priority = (
+            "PINNED"
+            if repo["pinned"]
+            else "RECENT"
+        )
 
         print(
-            f"- {repo['name']} | "
-            f"Language: "
+            f"{index}. [{priority}] "
+            f"{repo['full_name']} | "
             f"{repo['language'] or 'Unknown'} | "
             f"Stars: {repo['stargazers_count']} | "
             f"Forks: {repo['forks_count']}"
