@@ -16,6 +16,22 @@ I'm passionate about understanding how technology works, solving complex problem
 ## Repositories
 
 <!-- REPOS:START -->
+<p align="center">
+<a href="https://github.com/techwithamair/gitgauge">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=gitgauge&amp;theme=github_dark&amp;hide_border=true" alt="gitgauge"/>
+</a>
+<a href="https://github.com/techwithamair/hackerdigest">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=hackerdigest&amp;theme=github_dark&amp;hide_border=true" alt="hackerdigest"/>
+</a>
+</p>
+<p align="center">
+<a href="https://github.com/techwithamair/techwithamair.github.io">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=techwithamair.github.io&amp;theme=github_dark&amp;hide_border=true" alt="techwithamair.github.io"/>
+</a>
+<a href="https://github.com/techwithamair/CrashGuard">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=CrashGuard&amp;theme=github_dark&amp;hide_border=true" alt="CrashGuard"/>
+</a>
+</p>
 <!-- REPOS:END -->
 
 <p align="center">
