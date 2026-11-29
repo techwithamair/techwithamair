@@ -19,7 +19,6 @@ jobs:
     timeout-minutes: 10
 
     steps:
-
       - name: Update weekly coding statistics
         uses: athul/waka-readme@master
 
@@ -30,13 +29,13 @@ jobs:
           SHOW_TITLE: true
           TIME_RANGE: last_7_days
           LANG_COUNT: 8
-
           SHOW_TIME: true
           SHOW_TOTAL: true
-          SHOW_PERCENTAGE: true
-          SHOW_MASKED_TIME: true
+          SHOW_MASKED_TIME: false
 
-          BLOCKS: ░▒▓█
-          CODE_LANG: txt
+          BLOCKS: "░▒▓█"
+          CODE_LANG: text
+          TARGET_BRANCH: main
+          TARGET_PATH: README.md
 
           COMMIT_MESSAGE: "Update weekly coding activity"
