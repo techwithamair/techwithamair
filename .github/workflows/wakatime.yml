@@ -9,23 +9,34 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: profile-readme-updates
+  cancel-in-progress: false
+
 jobs:
   update-wakatime:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - name: Update coding statistics
+
+      - name: Update weekly coding statistics
         uses: athul/waka-readme@master
+
         with:
           WAKATIME_API_KEY: ${{ secrets.WAKATIME_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
           SHOW_TITLE: true
           TIME_RANGE: last_7_days
           LANG_COUNT: 8
+
           SHOW_TIME: true
           SHOW_TOTAL: true
           SHOW_PERCENTAGE: true
           SHOW_MASKED_TIME: true
+
           BLOCKS: ░▒▓█
-          CODE_LANG: text
+          CODE_LANG: txt
+
           COMMIT_MESSAGE: "Update weekly coding activity"
