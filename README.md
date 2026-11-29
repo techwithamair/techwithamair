@@ -51,6 +51,29 @@ I believe in understanding technology beyond the surface, solving meaningful pro
 </div>
 
 <!-- REPOS:START -->
+
+### 📌 Featured Projects
+
+<p align="center">
+<a href="https://github.com/techwithamair/gitgauge">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=gitgauge&amp;bg_color=141a2c&amp;title_color=a5b4fc&amp;text_color=cbd5e1&amp;icon_color=a78bfa&amp;border_color=a78bfa&amp;border_radius=12&amp;show_owner=false" alt="gitgauge"/>
+</a>
+<a href="https://github.com/techwithamair/hackerdigest">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=hackerdigest&amp;bg_color=141a2c&amp;title_color=a5b4fc&amp;text_color=cbd5e1&amp;icon_color=a78bfa&amp;border_color=a78bfa&amp;border_radius=12&amp;show_owner=false" alt="hackerdigest"/>
+</a>
+</p>
+
+### Recently Active Repositories
+
+<p align="center">
+<a href="https://github.com/techwithamair/techwithamair.github.io">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=techwithamair.github.io&amp;bg_color=141a2c&amp;title_color=a5b4fc&amp;text_color=cbd5e1&amp;icon_color=a78bfa&amp;border_color=383558&amp;border_radius=12&amp;show_owner=false" alt="techwithamair.github.io"/>
+</a>
+<a href="https://github.com/techwithamair/CrashGuard">
+  <img width="48%" src="https://github-readme-stats.vercel.app/api/pin/?username=techwithamair&amp;repo=CrashGuard&amp;bg_color=141a2c&amp;title_color=a5b4fc&amp;text_color=cbd5e1&amp;icon_color=a78bfa&amp;border_color=383558&amp;border_radius=12&amp;show_owner=false" alt="CrashGuard"/>
+</a>
+</p>
+
 <!-- REPOS:END -->
 
 <div align="center">
