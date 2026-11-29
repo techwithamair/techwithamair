@@ -9,11 +9,17 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: profile-readme-updates
+  cancel-in-progress: false
+
 jobs:
   update-readme:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -22,17 +28,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Update repository cards
+      - name: Generate repository cards
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_READ_TOKEN: ${{ secrets.GH_READ_TOKEN }}
         run: python scripts/update_readme.py
 
-      - name: Commit changes
+      - name: Commit updated README
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add README.md
-          if ! git diff --cached --quiet; then
-            git commit -m "Update profile repositories"
+
+          if git diff --cached --quiet; then
+            echo "No changes detected."
+          else
+            git commit -m "Update repository showcase"
             git push
           fi
