@@ -1,4 +1,3 @@
-
 name: Update GitHub Profile
 
 on:
@@ -17,32 +16,22 @@ jobs:
   update-readme:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Generate repository cards
+      - name: Generate profile graphics
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_READ_TOKEN: ${{ secrets.GH_READ_TOKEN }}
         run: python scripts/update_readme.py
-
-      - name: Commit updated README
+      - name: Commit profile updates
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add README.md
-
-          if git diff --cached --quiet; then
-            echo "No changes detected."
-          else
-            git commit -m "Update featured repositories"
+          git add README.md assets/profile
+          if ! git diff --cached --quiet; then
+            git commit -m "Update profile cards and analytics"
             git push
           fi
