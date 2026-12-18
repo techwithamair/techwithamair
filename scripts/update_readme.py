@@ -1,6 +1,7 @@
 """Generate adaptive, equally sized SVG cards using the GitHub API."""
 import json
 import os
+import re
 import textwrap
 from collections import Counter
 from datetime import date, timedelta
@@ -8,6 +9,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from urllib.error import URLError
 
 USERNAME = "techwithamair"
 MAX_REPOS = 4
@@ -68,7 +70,7 @@ def github_profile():
           totalRepositoriesWithContributedCommits
           contributionCalendar {
             totalContributions
-            weeks { contributionDays { date contributionCount } }
+            weeks { contributionDays { date contributionCount contributionLevel } }
           }
         }
       }
@@ -236,6 +238,7 @@ def repo_card(repo, p):
     return svg(w, h, body, name + " — " + desc)
 
 def analytics(user, repos, languages, p):
+    """Two independently wrapping, equal-sized cards."""
     c = user["contributionsCollection"]
     calendar = c["contributionCalendar"]
     current, longest = streaks(calendar)
@@ -249,18 +252,20 @@ def analytics(user, repos, languages, p):
         ("Followers", user["followers"]["totalCount"]),
         ("Contributions · 1y", calendar["totalContributions"]),
     ]
-    body = panel(820, 322, p)
+    body = panel(400, 266, p)
     for i, (label, value) in enumerate(metrics):
-        x, y = 103 + (i % 4) * 204, 32 + (i // 4) * 57
-        body += text(x, y, f"{value:,}", p["green"], 23, 700, "middle")
+        x, y = 100 + (i % 2) * 200, 36 + (i // 2) * 61
+        body += text(x, y, f"{value:,}", p["green"], 24, 700, "middle")
         body += text(x, y+19, label, p["muted"], 12, anchor="middle")
-    for y in (123, 195):
-        body += f'<path d="M20 {y} H800" stroke="{p["border"]}"/>'
-    for x, label, value in [(205, "Current streak · days", current),
-                            (615, "Longest streak · days", longest)]:
-        body += text(x, 155, f"{value:,}", p["gold"], 24, 700, "middle")
-        body += text(x, 175, label, p["muted"], 12, anchor="middle")
-    body += text(20, 216, "Languages · public non-fork repo bytes", p["text"], 13, 700)
+    stats = svg(400, 266, body, "GitHub statistics")
+
+    body = panel(400, 266, p)
+    for x, label, value in [(100, "Current streak · days", current),
+                            (300, "Longest streak · days", longest)]:
+        body += text(x, 36, f"{value:,}", p["gold"], 24, 700, "middle")
+        body += text(x, 55, label, p["muted"], 12, anchor="middle")
+    body += f'<path d="M16 72 H384" stroke="{p["border"]}"/>'
+    body += text(18, 98, "Programming Languages", p["text"], 15, 700)
     total = sum(languages.values())
     if total:
         entries = languages.most_common(4)
@@ -269,23 +274,120 @@ def analytics(user, repos, languages, p):
             entries.append(("Other", rest))
         palette = ["#3572A5", "#B07219", "#0D9488", "#8B5CF6", "#64748B"]
         colors = [LANG_COLORS.get(lang, palette[i]) for i,(lang,_) in enumerate(entries)]
-        # Donut segments, in the same order as the legend.
         import math
-        circumference = 2 * math.pi * 39
+        circumference = 2 * math.pi * 44
         offset = 0
         for i, ((lang, value), color) in enumerate(zip(entries, colors)):
             length = circumference * value / total
-            body += (f'<circle cx="70" cy="269" r="39" fill="none" stroke="{color}" '
-                     f'stroke-width="13" stroke-dasharray="{length:.4f} {circumference:.4f}" '
-                     f'stroke-dashoffset="{-offset:.4f}" transform="rotate(-90 70 269)"/>')
+            body += (f'<circle cx="80" cy="177" r="44" fill="none" stroke="{color}" '
+                     f'stroke-width="14" stroke-dasharray="{length:.4f} {circumference:.4f}" '
+                     f'stroke-dashoffset="{-offset:.4f}" transform="rotate(-90 80 177)"/>')
             offset += length
-            x, y = 145 + (i % 3) * 220, 251 + (i // 3) * 28
-            body += f'<circle cx="{x}" cy="{y-4}" r="5" fill="{color}"/>'
-            body += text(x+12, y, f"{short(lang, 17)} {value/total:.1%}", p["muted"], 12)
-        body += text(70, 273, len(languages), p["text"], 21, 700, "middle")
+            y = 129 + i * 25
+            body += f'<circle cx="157" cy="{y-4}" r="5" fill="{color}"/>'
+            body += text(170, y, short(lang, 20), p["muted"], 13)
+            body += text(380, y, f"{value/total:.1%}", p["text"], 13, 700, "end")
+        body += text(80, 183, len(languages), p["text"], 22, 700, "middle")
     else:
-        body += text(20, 254, "No language data available.", p["muted"], 14)
-    return svg(820, 322, body, "GitHub analytics — trailing-year activity and language breakdown")
+        body += text(18, 150, "No language data available.", p["muted"], 14)
+    return stats, svg(400, 266, body, "Streaks and Programming Languages")
+
+
+def contribution_cards(calendar, p, mode):
+    """Split the full trailing year into two consecutive, wrapping panels."""
+    palette = (["#EBEDF0", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
+               if mode == "light" else
+               ["#161B22", "#0E4429", "#006D32", "#26A641", "#39D353"])
+    levels = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
+              "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
+    weeks = calendar["weeks"]
+    half = (len(weeks) + 1) // 2
+    panels = []
+    for index, segment in enumerate((weeks[:half], weeks[half:])):
+        step = min(13, 345 / max(len(segment), 1))
+        side = step - 2
+        body = panel(400, 172, p)
+        dates = [date.fromisoformat(d["date"]) for week in segment
+                 for d in week["contributionDays"]]
+        title = (f'{dates[0]:%b %Y} – {dates[-1]:%b %Y}' if dates else "No data")
+        body += text(15, 24, title, p["text"], 15, 700)
+        seen = set()
+        last_label_x = -100
+        for col, week in enumerate(segment):
+            x = 42 + col * step
+            for day in week["contributionDays"]:
+                when = date.fromisoformat(day["date"])
+                month = (when.year, when.month)
+                if month not in seen and x - last_label_x >= 26:
+                    body += text(x, 44, when.strftime("%b"), p["muted"], 10)
+                    last_label_x = x
+                    seen.add(month)
+                row = (when.weekday() + 1) % 7
+                count = day["contributionCount"]
+                level = levels.get(day.get("contributionLevel"), 0 if count == 0 else 1)
+                body += (f'<rect x="{x:.2f}" y="{53 + row * 13}" width="{side:.2f}" '
+                         f'height="10.5" rx="2" fill="{palette[level]}">'
+                         f'<title>{when.isoformat()}: {count} contributions</title></rect>')
+        for row, label in [(1, "Mon"), (3, "Wed"), (5, "Fri")]:
+            body += text(12, 61 + row * 13, label, p["muted"], 10)
+        body += text(242, 157, "Less", p["muted"], 10)
+        for i, color in enumerate(palette):
+            body += f'<rect x="{269+i*13}" y="148" width="10" height="10" rx="2" fill="{color}"/>'
+        body += text(337, 157, "More", p["muted"], 10)
+        panels.append(svg(400, 172, body, "Daily GitHub contributions: " + title))
+    return panels
+
+def md_text(value):
+    return "".join(f"&#{ord(c)};" if c in "|[]*_`~\\<>&!" else c
+                   for c in " ".join(str(value).split()))
+
+def contribution_activity():
+    """Fetch recent public development activity, excluding automation."""
+    try:
+        events = request_json(f"/users/{USERNAME}/events/public?per_page=100")
+    except (URLError, TimeoutError) as error:
+        print(f"Public activity temporarily unavailable: {error}")
+        return None
+    rows = []
+    for event in sorted(events, key=lambda e: e["created_at"], reverse=True):
+        if event.get("actor", {}).get("login", "").lower() != USERNAME.lower():
+            continue
+        name = event.get("repo", {}).get("name", "")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+            continue
+        base = "https://github.com/" + quote(name, safe="/")
+        kind = event.get("type")
+        payload = event.get("payload") or {}
+        action = payload.get("action", "")
+        if kind == "PushEvent":
+            head = payload.get("head") or ""
+            branch = (payload.get("ref") or "").removeprefix("refs/heads/")
+            detail = "Pushed commits" + (f" to {branch}" if branch else "")
+            if re.fullmatch(r"[0-9a-fA-F]{7,64}", head):
+                detail = md_text(detail) + f" · [`{head[:7]}`]({base}/commit/{head})"
+            else:
+                detail = md_text(detail)
+        elif kind in {"PullRequestEvent", "IssuesEvent"}:
+            obj = payload.get("pull_request" if kind == "PullRequestEvent" else "issue") or {}
+            number = obj.get("number") or payload.get("number")
+            label = "pull request" if kind == "PullRequestEvent" else "issue"
+            detail = md_text(f"{action.capitalize() or 'Updated'} {label}")
+            if isinstance(number, int) and number > 0:
+                dest = "pull" if kind == "PullRequestEvent" else "issues"
+                detail += f" [#{number}]({base}/{dest}/{number})"
+        elif kind == "CreateEvent":
+            detail = md_text("Created " + str(payload.get("ref_type") or "repository item"))
+        elif kind == "ReleaseEvent":
+            detail = md_text("Published release" if action == "published" else "Updated release")
+        else:
+            continue
+        day = event["created_at"][:10]
+        rows.append(f"- **{md_text(day)}** · [{md_text(name)}]({base}) — {detail}")
+        if len(rows) == 5:
+            break
+    if not rows:
+        return "No recent public development activity available."
+    return "\n".join(rows)
 
 def picture(stem, alt, width):
     base = f"assets/profile/{stem}"
@@ -303,29 +405,73 @@ def replace_section(source, name, content):
         raise ValueError(f"Invalid {name} marker order.")
     return source[:a] + start + "\n\n" + content + "\n\n" + source[b:]
 
-def generate(user, repos, languages):
+def generate(user, repos, languages, activity=None):
     selected = choose_projects(user, repos)
     # Validate the template before changing output files.
     source = README.read_text(encoding="utf-8")
+    # Upgrade the original header only; never replace custom profile text.
+    old_header = '<img width="100%" src="assets/profile/header.svg" alt="Shaik Amair Ahmed — Software Engineering · Computer Science · Cybersecurity"/>'
+    new_header = ('<picture><source media="(min-width: 900px)" srcset="assets/profile/header.svg"/>'
+                  '<img width="100%" src="assets/profile/header-mobile.svg" '
+                  'alt="Shaik Amair Ahmed — Software Engineering · Computer Science · Cybersecurity"/></picture>')
+    source = source.replace(old_header, new_header, 1)
     links = []
     for index, repo in enumerate(selected, 1):
-        image = picture(f"repo-{index}", repo["full_name"], "48%")
+        image = picture(f"repo-{index}", repo["full_name"], "360")
         links.append(f'<a href="{esc(repo["url"])}">{image}</a>')
         print(("PINNED " if repo["pinned"] else "RECENT ") + repo["full_name"])
     rows = ['<p align="center">' + " ".join(links[i:i+2]) + '</p>'
             for i in range(0, len(links), 2)]
     source = replace_section(source, "REPOS", "\n\n".join(rows) or "No public projects yet.")
     source = replace_section(source, "ANALYTICS",
-        '<p align="center">' + picture("analytics", "GitHub statistics and language breakdown", "100%") + '</p>'
+        '<p align="center">' + picture("stats", "GitHub statistics", "360") + " " + picture("languages", "Streaks and Programming Languages", "360") + '</p>'
         + "\n\n<sub>Activity and streaks use the trailing-year GitHub calendar; counts reflect data visible to the workflow token.</sub>")
+    # Remove only the previously generated recent-commit table, if installed.
+    old_start, old_end = "<!-- COMMITS:START -->", "<!-- COMMITS:END -->"
+    if source.count(old_start) == 1 and source.count(old_end) == 1:
+        a, b = source.index(old_start), source.index(old_end)
+        if a < b:
+            heading = "## Recent Commits"
+            prefix = source[:a]
+            if prefix.rstrip().endswith(heading):
+                a = prefix.rfind(heading)
+            source = source[:a].rstrip() + "\n\n" + source[b+len(old_end):].lstrip()
+    if "<!-- CALENDAR:START -->" not in source and "<!-- CALENDAR:END -->" not in source:
+        source = source.rstrip() + "\n\n## Contribution Calendar\n\n<!-- CALENDAR:START -->\n<!-- CALENDAR:END -->\n"
+    source = replace_section(source, "CALENDAR",
+        f'**{user["contributionsCollection"]["contributionCalendar"]["totalContributions"]:,} contributions in the last year**\n\n'
+        + '<p align="center">' + picture("contributions-1", "Daily contributions: first half of trailing year", "360")
+        + " " + picture("contributions-2", "Daily contributions: second half of trailing year", "360") + '</p>')
+    # Rename only our generated calendar heading if a prior version used it.
+    source = source.replace("## Contribution Activity\n\n<!-- CALENDAR:START -->",
+                            "## Contribution Calendar\n\n<!-- CALENDAR:START -->", 1)
+    if activity is not None:
+        if "<!-- ACTIVITY:START -->" not in source and "<!-- ACTIVITY:END -->" not in source:
+            source = source.rstrip() + "\n\n## Contribution Activity\n\n<!-- ACTIVITY:START -->\n<!-- ACTIVITY:END -->\n"
+        source = replace_section(source, "ACTIVITY", activity)
+    else:
+        print("Keeping existing activity section, if present.")
     ASSETS.mkdir(parents=True, exist_ok=True)
     write_svg("header.svg", header())
+    write_svg("header-mobile.svg", svg(400, 106,
+        '<defs><linearGradient id="g"><stop stop-color="#064E3B"/>'
+        '<stop offset="1" stop-color="#0D9488"/></linearGradient></defs>'
+        '<rect width="400" height="106" rx="12" fill="url(#g)"/>'
+        + text(17, 34, "Shaik Amair Ahmed", "#FFFFFF", 25, 700)
+        + text(17, 62, "Software Engineering · Computer Science", "#D1FAE5", 14)
+        + text(17, 83, "Cybersecurity", "#D1FAE5", 14),
+        "Shaik Amair Ahmed"))
     write_svg("portfolio.svg", button("Portfolio", "#087F5B"))
     write_svg("linkedin.svg", button("LinkedIn", "#334155"))
     for mode, theme in THEMES.items():
         for index, repo in enumerate(selected, 1):
             write_svg(f"repo-{index}-{mode}.svg", repo_card(repo, theme))
-        write_svg(f"analytics-{mode}.svg", analytics(user, repos, languages, theme))
+        stats, language = analytics(user, repos, languages, theme)
+        write_svg(f"stats-{mode}.svg", stats)
+        write_svg(f"languages-{mode}.svg", language)
+        for index, card in enumerate(contribution_cards(
+                user["contributionsCollection"]["contributionCalendar"], theme, mode), 1):
+            write_svg(f"contributions-{index}-{mode}.svg", card)
     # Remove only obsolete numbered card assets generated by this script.
     for index in range(len(selected)+1, MAX_REPOS+1):
         for mode in THEMES:
@@ -337,7 +483,7 @@ def generate(user, repos, languages):
 def main():
     user = github_profile()
     repos = public_repositories()
-    generate(user, repos, language_bytes(repos))
+    generate(user, repos, language_bytes(repos), contribution_activity())
 
 if __name__ == "__main__":
     main()
