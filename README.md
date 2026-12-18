@@ -2,7 +2,7 @@
 
 Computer Science undergraduate and SOC Analyst, interested in building reliable software, backend systems, and secure applications.
 
-[![Portfolio](assets/profile/portfolio.svg)](https://shaikamairahmed.com/) [![LinkedIn](assets/profile/linkedin.svg)](https://www.linkedin.com/in/shaikamairahmed/) [![Email](assets/profile/email.svg)](mailto:shaikamairahmed89@gmail.com)
+<p align="center"><a href="https://shaikamairahmed.com/"><picture><source media="(min-width: 900px)" srcset="assets/profile/portfolio-v8.svg"/><img width="49%" src="assets/profile/portfolio-v8-mobile.svg" alt="Portfolio"/></picture></a> <a href="https://www.linkedin.com/in/shaikamairahmed/"><picture><source media="(min-width: 900px)" srcset="assets/profile/linkedin-v8.svg"/><img width="49%" src="assets/profile/linkedin-v8-mobile.svg" alt="LinkedIn"/></picture></a></p>
 
 ## Featured Projects
 
@@ -18,11 +18,11 @@ Computer Science undergraduate and SOC Analyst, interested in building reliable 
 
 <!-- ANALYTICS:START -->
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/stats-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="assets/profile/stats-light.svg"/><img width="360" src="assets/profile/stats-light.svg" alt="GitHub statistics"/></picture></p>
+<p align="center"><picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/stats-v8-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/stats-v8-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/stats-v8-mobile-dark.svg"/><img width="100%" src="assets/profile/stats-v8-mobile-light.svg" alt="GitHub statistics"/></picture></p>
 
-<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/skills-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/skills-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/skills-mobile-dark.svg"/><img width="100%" src="assets/profile/skills-mobile-light.svg" alt="Engineering Skills"/></picture>
+<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/skills-v8-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/skills-v8-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/skills-v8-mobile-dark.svg"/><img width="100%" src="assets/profile/skills-v8-mobile-light.svg" alt="Engineering Skills"/></picture>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/streaks-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="assets/profile/streaks-light.svg"/><img width="360" src="assets/profile/streaks-light.svg" alt="Contribution streaks"/></picture></p>
+<p align="center"><picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/streaks-v8-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/streaks-v8-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/streaks-v8-mobile-dark.svg"/><img width="100%" src="assets/profile/streaks-v8-mobile-light.svg" alt="Contribution streaks"/></picture></p>
 
 <!-- ANALYTICS:END -->
 
@@ -30,9 +30,9 @@ Computer Science undergraduate and SOC Analyst, interested in building reliable 
 
 <!-- CALENDAR:START -->
 
-**97 contributions in the last 6 months**
+**98 contributions in the last 6 months**
 
-<p align="center"><picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/contributions-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/contributions-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/contributions-mobile-dark.svg"/><img width="360" src="assets/profile/contributions-mobile-light.svg" alt="Daily contributions over the last six months"/></picture></p>
+<p align="center"><picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/contributions-v8-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/contributions-v8-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/contributions-v8-mobile-dark.svg"/><img width="100%" src="assets/profile/contributions-v8-mobile-light.svg" alt="Daily contributions over the last six months"/></picture></p>
 
 <!-- CALENDAR:END -->
 
