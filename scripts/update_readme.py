@@ -496,10 +496,35 @@ def header():
                    "#D1FAE5", 16))
     return svg(820, 108, body, "Shaik Amair Ahmed")
 
-def button(label, color):
-    body = f'<rect width="105" height="30" rx="6" fill="{color}"/>'
-    body += text(52.5, 20, label, "#FFFFFF", 13, 700, "middle")
-    return svg(105, 30, body, label)
+def button(label, color, mobile=False):
+    w, h = (200, 44) if mobile else (410, 44)
+    body = f'<rect width="{w}" height="{h}" rx="7" fill="{color}"/>'
+    body += text(w/2, 28, label, "#FFFFFF", 16, 700, "middle")
+    return svg(w, h, body, label)
+
+
+def responsive_picture(stem, alt, width="100%"):
+    base = "assets/profile/" + stem
+    return (
+        f'<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" '
+        f'srcset="{base}-dark.svg"/>'
+        f'<source media="(min-width: 900px)" srcset="{base}-light.svg"/>'
+        f'<source media="(prefers-color-scheme: dark)" srcset="{base}-mobile-dark.svg"/>'
+        f'<img width="{width}" src="{base}-mobile-light.svg" alt="{esc(alt)}"/></picture>')
+
+
+def contact_row():
+    links = []
+    for stem, label, url in [
+        ("portfolio-v8", "Portfolio", "https://shaikamairahmed.com/"),
+        ("linkedin-v8", "LinkedIn", "https://www.linkedin.com/in/shaikamairahmed/"),
+    ]:
+        base = "assets/profile/" + stem
+        pic = (f'<picture><source media="(min-width: 900px)" srcset="{base}.svg"/>'
+               f'<img width="49%" src="{base}-mobile.svg" alt="{label}"/></picture>')
+        links.append(f'<a href="{url}">{pic}</a>')
+    return '<p align="center">' + " ".join(links) + '</p>'
+
 
 def repo_card(repo, p):
     w, h = 400, 136
@@ -528,7 +553,7 @@ def repo_card(repo, p):
     body += text(382, 115, f'Forks {repo["forks"]:,}', p["muted"], 12, anchor="end")
     return svg(w, h, body, name + " — " + desc)
 
-def analytics(user, repos, p):
+def analytics(user, repos, p, mobile=True):
     """Six statistics and an independent streak card."""
     c = user["contributionsCollection"]
     calendar = c["contributionCalendar"]
@@ -541,21 +566,26 @@ def analytics(user, repos, p):
         ("Public repos", len(repos)),
         ("Contributions · 1y", calendar["totalContributions"]),
     ]
-    body = panel(400, 218, p)
-    body += text(18, 25, "GitHub Statistics", p["text"], 15, 700)
+    if mobile:
+        width, height, cols = 400, 218, 2
+    else:
+        width, height, cols = 820, 108, 6
+    body = panel(width, height, p)
+    body += text(18, 25, "GitHub Statistics", p["text"], 15 if mobile else 18, 700)
     for i, (label, value) in enumerate(metrics):
-        x, y = 100 + (i % 2) * 200, 58 + (i // 2) * 60
-        body += text(x, y, f"{value:,}", p["green"], 24, 700, "middle")
-        body += text(x, y+19, label, p["muted"], 12, 700, anchor="middle")
-    stats = svg(400, 218, body, "GitHub statistics")
+        x = (i % cols + 0.5) * width / cols
+        y = 58 + (i // cols) * 60
+        body += text(x, y, f"{value:,}", p["green"], 24 if mobile else 27, 700, "middle")
+        body += text(x, y+19, label, p["muted"], 12 if mobile else 13, 700, anchor="middle")
+    stats = svg(width, height, body, "GitHub statistics")
 
-    body = panel(400, 108, p)
-    body += text(18, 25, "Contribution Streaks", p["text"], 15, 700)
-    for x, label, value in [(100, "Current streak · days", current),
-                            (300, "Longest streak · days", longest)]:
-        body += text(x, 59, f"{value:,}", p["gold"], 25, 700, "middle")
-        body += text(x, 82, label, p["muted"], 12, 700, anchor="middle")
-    streak = svg(400, 108, body, "Contribution streaks")
+    body = panel(width, 108, p)
+    body += text(18, 25, "Contribution Streaks", p["text"], 15 if mobile else 18, 700)
+    for x, label, value in [(width/4, "Current streak · days", current),
+                            (width*3/4, "Longest streak · days", longest)]:
+        body += text(x, 59, f"{value:,}", p["gold"], 25 if mobile else 28, 700, "middle")
+        body += text(x, 82, label, p["muted"], 12 if mobile else 14, 700, anchor="middle")
+    streak = svg(width, 108, body, "Contribution streaks")
 
     return stats, streak
 
@@ -602,13 +632,7 @@ def skills_card(groups, p, mobile=False):
 
 
 def skills_picture():
-    base = "assets/profile/skills"
-    return (
-        f'<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" '
-        f'srcset="{base}-dark.svg"/>'
-        f'<source media="(min-width: 900px)" srcset="{base}-light.svg"/>'
-        f'<source media="(prefers-color-scheme: dark)" srcset="{base}-mobile-dark.svg"/>'
-        f'<img width="100%" src="{base}-mobile-light.svg" alt="Engineering Skills"/></picture>')
+    return responsive_picture("skills-v8", "Engineering Skills")
 
 
 def recent_calendar(calendar):
@@ -631,45 +655,42 @@ def recent_calendar(calendar):
 
 
 def contribution_card(calendar, p, mode):
-    """Render the already filtered six-month calendar in one responsive panel."""
-    palette = (["#EBEDF0", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
+    """Full-width desktop six-month panel, with larger, square cells."""
+    palette = (["#E1E6E4", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
                if mode == "light" else
-               ["#161B22", "#0E4429", "#006D32", "#26A641", "#39D353"])
+               ["#30363D", "#0E4429", "#006D32", "#26A641", "#39D353"])
     levels = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
               "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
     weeks = calendar["weeks"]
-    segment = weeks
-    step = min(13, 345 / max(len(segment), 1))
-    side = step - 2
-    body = panel(400, 172, p)
-    dates = [date.fromisoformat(d["date"]) for week in segment
-             for d in week["contributionDays"]]
-    title = (f'{dates[0]:%b %Y} – {dates[-1]:%b %Y}' if dates else "No data")
-    body += text(15, 24, title, p["text"], 15, 700)
-    seen = set()
-    last_label_x = -100
-    for col, week in enumerate(segment):
-        x = 42 + col * step
+    step = min(27, 748 / max(len(weeks), 1))
+    side = min(21, step-3)
+    body = panel(820, 264, p)
+    dates = [date.fromisoformat(d["date"]) for week in weeks for d in week["contributionDays"]]
+    title = f"{min(dates):%b %Y} – {max(dates):%b %Y}" if dates else "No data"
+    body += text(18, 29, title, p["text"], 18, 700)
+    seen, last_label_x = set(), -100
+    for col, week in enumerate(weeks):
+        x = 57 + col * step
         for day in week["contributionDays"]:
             when = date.fromisoformat(day["date"])
             month = (when.year, when.month)
-            if month not in seen and x - last_label_x >= 26:
-                body += text(x, 44, when.strftime("%b"), p["muted"], 10)
+            if month not in seen and x - last_label_x >= 36:
+                body += text(x, 52, when.strftime("%b"), p["muted"], 14, 700)
                 last_label_x = x
                 seen.add(month)
             row = (when.weekday() + 1) % 7
             count = day["contributionCount"]
             level = levels.get(day.get("contributionLevel"), 0 if count == 0 else 1)
-            body += (f'<rect x="{x:.2f}" y="{53 + row * 13}" width="{side:.2f}" '
-                     f'height="10.5" rx="2" fill="{palette[level]}">'
-                     f'<title>{when.isoformat()}: {count} contributions</title></rect>')
+            body += (f'<rect x="{x:.2f}" y="{63+row*23}" width="{side:.2f}" height="{side:.2f}" '
+                     f'rx="3" fill="{palette[level]}"><title>{when.isoformat()}: {count} contributions</title></rect>')
     for row, label in [(1, "Mon"), (3, "Wed"), (5, "Fri")]:
-        body += text(12, 61 + row * 13, label, p["muted"], 10)
-    body += text(242, 157, "Less", p["muted"], 10)
+        body += text(12, 63+row*23+15, label, p["muted"], 13, 700)
+    body += text(590, 246, "Less", p["muted"], 13)
     for i, color in enumerate(palette):
-        body += f'<rect x="{269+i*13}" y="148" width="10" height="10" rx="2" fill="{color}"/>'
-    body += text(337, 157, "More", p["muted"], 10)
-    return svg(400, 172, body, "Daily GitHub contributions: " + title)
+        body += f'<rect x="{630+i*23}" y="231" width="19" height="19" rx="3" fill="{color}"/>'
+    body += text(751, 246, "More", p["muted"], 13)
+    return svg(820, 264, body, "Daily GitHub contributions: " + title)
+
 
 def mobile_contribution_card(calendar, p, mode):
     """One six-month card, with weeks wrapped into two rows for larger squares."""
@@ -715,15 +736,7 @@ def mobile_contribution_card(calendar, p, mode):
 
 
 def calendar_picture():
-    """Use a larger-cell mobile fallback, and retain the compact desktop grid."""
-    base = "assets/profile/contributions"
-    return (
-        f'<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" '
-        f'srcset="{base}-dark.svg"/>'
-        f'<source media="(min-width: 900px)" srcset="{base}-light.svg"/>'
-        f'<source media="(prefers-color-scheme: dark)" srcset="{base}-mobile-dark.svg"/>'
-        f'<img width="360" src="{base}-mobile-light.svg" '
-        'alt="Daily contributions over the last six months"/></picture>')
+    return responsive_picture("contributions-v8", "Daily contributions over the last six months")
 
 
 def md_text(value):
@@ -810,10 +823,11 @@ def generate(user, repos, skills, activity=None):
         'alt="Shaik Amair Ahmed — Software Engineering · Cybersecurity"')
     source = source.replace("Computer Science undergraduate at Louisiana Tech University and SOC Analyst,",
                             "Computer Science undergraduate and SOC Analyst,", 1)
+    # Remove the formerly generated email link (without embedding the address).
+    source = re.sub(r"[ \t]*\[!\[Email\]\(assets/profile/email\.svg\)\]\(mailto:[^\r\n)]+\)", "", source)
+    portfolio = "[![Portfolio](assets/profile/portfolio.svg)](https://shaikamairahmed.com/)"
     linkedin = "[![LinkedIn](assets/profile/linkedin.svg)](https://www.linkedin.com/in/shaikamairahmed/)"
-    email = "[![Email](assets/profile/email.svg)](mailto:shaikamairahmed89@gmail.com)"
-    if email not in source and linkedin in source:
-        source = source.replace(linkedin, linkedin + " " + email, 1)
+    source = source.replace(portfolio + " " + linkedin, contact_row(), 1)
     links = []
     for index, repo in enumerate(selected, 1):
         image = picture(f"repo-{index}", repo["full_name"], "360")
@@ -823,9 +837,9 @@ def generate(user, repos, skills, activity=None):
             for i in range(0, len(links), 2)]
     source = replace_section(source, "REPOS", "\n\n".join(rows) or "No pinned repositories.")
     source = replace_section(source, "ANALYTICS",
-        '<p align="center">' + picture("stats", "GitHub statistics", "360")
+        '<p align="center">' + responsive_picture("stats-v8", "GitHub statistics")
         + '</p>\n\n' + skills_picture()
-        + '\n\n<p align="center">' + picture("streaks", "Contribution streaks", "360") + '</p>')
+        + '\n\n<p align="center">' + responsive_picture("streaks-v8", "Contribution streaks") + '</p>')
     # Remove only the previously generated recent-commit table, if installed.
     old_start, old_end = "<!-- COMMITS:START -->", "<!-- COMMITS:END -->"
     if source.count(old_start) == 1 and source.count(old_end) == 1:
@@ -860,23 +874,25 @@ def generate(user, repos, skills, activity=None):
         + text(17, 34, "Shaik Amair Ahmed", "#FFFFFF", 25, 700)
         + text(17, 70, "Software Engineering · Cybersecurity", "#D1FAE5", 15),
         "Shaik Amair Ahmed"))
-    write_svg("portfolio.svg", button("Portfolio", "#087F5B"))
-    write_svg("linkedin.svg", button("LinkedIn", "#334155"))
-    write_svg("email.svg", button("Email", "#9A6700"))
+    for stem, label, color in [("portfolio-v8", "Portfolio", "#087F5B"),
+                               ("linkedin-v8", "LinkedIn", "#334155")]:
+        write_svg(stem + ".svg", button(label, color))
+        write_svg(stem + "-mobile.svg", button(label, color, mobile=True))
+    (ASSETS / "email.svg").unlink(missing_ok=True)
     for mode, theme in THEMES.items():
         for index, repo in enumerate(selected, 1):
             write_svg(f"repo-{index}-{mode}.svg", repo_card(repo, theme))
-        stats, streak = analytics(user, repos, theme)
-        write_svg(f"stats-{mode}.svg", stats)
-        write_svg(f"skills-{mode}.svg", skills_card(skills, theme))
-        write_svg(f"skills-mobile-{mode}.svg", skills_card(skills, theme, mobile=True))
-        (ASSETS / f"languages-{mode}.svg").unlink(missing_ok=True)
-        write_svg(f"streaks-{mode}.svg", streak)
-        write_svg(f"contributions-{mode}.svg", contribution_card(calendar, theme, mode))
-        write_svg(f"contributions-mobile-{mode}.svg", mobile_contribution_card(calendar, theme, mode))
-        # Retire the two panels from the previous version.
-        for index in (1, 2):
-            (ASSETS / f"contributions-{index}-{mode}.svg").unlink(missing_ok=True)
+        stats, streak = analytics(user, repos, theme, mobile=False)
+        mobile_stats, mobile_streak = analytics(user, repos, theme, mobile=True)
+        write_svg(f"stats-v8-{mode}.svg", stats)
+        write_svg(f"stats-v8-mobile-{mode}.svg", mobile_stats)
+        write_svg(f"skills-v8-{mode}.svg", skills_card(skills, theme))
+        write_svg(f"skills-v8-mobile-{mode}.svg", skills_card(skills, theme, mobile=True))
+        write_svg(f"streaks-v8-{mode}.svg", streak)
+        write_svg(f"streaks-v8-mobile-{mode}.svg", mobile_streak)
+        write_svg(f"contributions-v8-{mode}.svg", contribution_card(calendar, theme, mode))
+        write_svg(f"contributions-v8-mobile-{mode}.svg", mobile_contribution_card(calendar, theme, mode))
+        # Keep prior non-sensitive assets for older cached README revisions.
     # Remove only obsolete numbered card assets generated by this script.
     for index in range(len(selected)+1, MAX_REPOS+1):
         for mode in THEMES:
