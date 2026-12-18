@@ -1,15 +1,18 @@
 """Generate adaptive, equally sized SVG cards using the GitHub API."""
 import json
+import ast
+import base64
+import tomllib
 import os
 import re
 import textwrap
-from collections import Counter
+from calendar import monthrange
 from datetime import date, timedelta
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-from urllib.error import URLError
+from urllib.error import URLError, HTTPError
 
 USERNAME = "techwithamair"
 MAX_REPOS = 4
@@ -53,7 +56,6 @@ def github_profile():
     query = """
     query($login: String!) {
       user(login: $login) {
-        followers { totalCount }
         pinnedItems(first: 6, types: [REPOSITORY]) {
           nodes {
             ... on Repository {
@@ -67,7 +69,6 @@ def github_profile():
           totalCommitContributions
           totalPullRequestContributions
           totalIssueContributions
-          totalRepositoriesWithContributedCommits
           contributionCalendar {
             totalContributions
             weeks { contributionDays { date contributionCount contributionLevel } }
@@ -119,29 +120,318 @@ def choose_projects(user, repos):
                  stars=node["stargazerCount"], forks=node["forkCount"],
                  pinned=True))
 
-    eligible = [r for r in repos if not (
-        r["fork"] or r["archived"] or r["disabled"]
-        or r["name"].lower() == USERNAME.lower())]
-    # A personal website is a fallback, unless deliberately pinned.
-    eligible.sort(key=lambda r: (not r["name"].lower().endswith(".github.io"),
-                                  r["pushed_at"] or "",
-                                  r["stargazers_count"]), reverse=True)
-    for repo in eligible:
-        add(dict(name=repo["name"], full_name=repo["full_name"],
-                 url=repo["html_url"], description=repo["description"],
-                 language=repo["language"], color=None,
-                 stars=repo["stargazers_count"], forks=repo["forks_count"],
-                 pinned=False))
     return selected
 
-def language_bytes(repos):
-    counts = Counter()
+# Add only technologies you personally confirm here (e.g. "Linux").
+# Automatic detections below describe repository evidence, not proficiency.
+MANUAL_SKILLS = ()
+
+SKILL_CATEGORIES = (
+    "Programming Languages", "Backend Engineering", "Databases & Persistence",
+    "APIs & Integrations", "Testing & Code Quality",
+    "Infrastructure & Deployment", "CI/CD & Version Control",
+    "Dependency & Environment Management", "Data & Configuration Formats",
+    "Systems & Developer Tools",
+)
+MOBILE_GROUPS = (
+    ("Programming Languages", (0,)),
+    ("Backend Engineering & APIs", (1, 3)),
+    ("Databases & Persistence", (2,)),
+    ("DevOps & Systems", (5, 6, 9)),
+    ("Development & Quality Tools", (4, 7, 8)),
+)
+# Map exact package/import names to technology labels. No frontend stack.
+PACKAGE_GROUPS = {
+    1: {"fastapi": "FastAPI", "django": "Django", "flask": "Flask", "starlette": "Starlette",
+        "litestar": "Litestar", "sanic": "Sanic", "falcon": "Falcon",
+        "uvicorn": "Uvicorn", "gunicorn": "Gunicorn", "hypercorn": "Hypercorn",
+        "celery": "Celery", "dramatiq": "Dramatiq", "rq": "RQ",
+        "pydantic": "Pydantic", "pydantic-settings": "Pydantic",
+        "streamlit": "Streamlit", "gradio": "Gradio", "spring-boot": "Spring Boot",
+        "spring-boot-starter-web": "Spring Boot", "quarkus": "Quarkus",
+        "express": "Express", "nestjs": "NestJS", "fastify": "Fastify",
+        "pandas": "pandas", "numpy": "NumPy", "polars": "Polars",
+        "scikit-learn": "scikit-learn", "torch": "PyTorch",
+        "tensorflow": "TensorFlow", "transformers": "Transformers"},
+    2: {"sqlalchemy": "SQLAlchemy", "alembic": "Alembic", "sqlmodel": "SQLModel",
+        "psycopg": "PostgreSQL", "psycopg2": "PostgreSQL", "psycopg2-binary": "PostgreSQL",
+        "asyncpg": "PostgreSQL", "postgresql": "PostgreSQL",
+        "sqlite3": "SQLite", "aiosqlite": "SQLite", "mysqlclient": "MySQL",
+        "pymysql": "MySQL", "mysql-connector-python": "MySQL", "mysql-connector": "MySQL",
+        "pymongo": "MongoDB", "motor": "MongoDB", "redis": "Redis",
+        "duckdb": "DuckDB", "elasticsearch": "Elasticsearch",
+        "pgvector": "pgvector", "chromadb": "Chroma", "qdrant-client": "Qdrant",
+        "hibernate-core": "Hibernate", "prisma": "Prisma"},
+    3: {"requests": "Requests", "urllib": "urllib", "httpx": "HTTPX", "aiohttp": "aiohttp",
+        "openai": "OpenAI SDK", "anthropic": "Anthropic SDK", "groq": "Groq SDK",
+        "google-genai": "Google GenAI", "mcp": "MCP", "fastmcp": "MCP",
+        "grpcio": "gRPC", "grpc": "gRPC", "strawberry-graphql": "GraphQL",
+        "strawberry": "GraphQL", "graphene": "GraphQL", "ariadne": "GraphQL",
+        "gql": "GraphQL", "langchain": "LangChain", "langgraph": "LangGraph",
+        "llama-index": "LlamaIndex", "boto3": "AWS SDK", "pygithub": "PyGithub",
+        "websockets": "WebSockets", "python-socketio": "Socket.IO",
+        "kafka-python": "Kafka", "confluent-kafka": "Kafka", "pika": "RabbitMQ"},
+    4: {"pytest": "Pytest", "unittest": "unittest", "hypothesis": "Hypothesis",
+        "ruff": "Ruff", "black": "Black", "mypy": "mypy", "pyright": "Pyright",
+        "pylint": "Pylint", "flake8": "Flake8", "isort": "isort",
+        "coverage": "Coverage.py", "pytest-cov": "Coverage.py",
+        "tox": "tox", "nox": "nox", "pre-commit": "pre-commit",
+        "bandit": "Bandit", "safety": "Safety", "pip-audit": "pip-audit",
+        "junit": "JUnit", "junit-jupiter": "JUnit", "mockito-core": "Mockito",
+        "testcontainers": "Testcontainers", "playwright": "Playwright",
+        "selenium": "Selenium"},
+    5: {"kubernetes": "Kubernetes", "docker": "Docker SDK",
+        "aws-cdk-lib": "AWS CDK", "pulumi": "Pulumi", "ansible": "Ansible"},
+    7: {"pip": "pip", "pipenv": "Pipenv", "poetry": "Poetry", "uv": "uv",
+        "virtualenv": "virtualenv", "venv": "venv", "hatch": "Hatch",
+        "pdm": "PDM", "setuptools": "setuptools"},
+    8: {"pyyaml": "YAML", "yaml": "YAML", "tomli": "TOML", "tomllib": "TOML",
+        "json": "JSON", "csv": "CSV", "xml": "XML", "python-dotenv": "dotenv",
+        "dotenv": "dotenv"},
+    9: {"logging": "Python logging", "loguru": "Loguru", "structlog": "structlog",
+        "prometheus-client": "Prometheus", "opentelemetry-api": "OpenTelemetry",
+        "opentelemetry-sdk": "OpenTelemetry", "sentry-sdk": "Sentry",
+        "click": "Click", "typer": "Typer", "argparse": "argparse",
+        "rich": "Rich", "psutil": "psutil"},
+}
+LANGUAGE_NAMES = frozenset({
+    "Python", "Java", "C", "C++", "C#", "Go", "Rust", "Kotlin", "Scala",
+    "Ruby", "PHP", "Swift", "Dart", "R", "Julia", "Haskell", "Elixir",
+    "Erlang", "Lua", "Perl", "Zig", "Assembly", "Objective-C", "Clojure",
+    "F#", "OCaml", "MATLAB", "Fortran", "COBOL", "Groovy", "Crystal",
+    "Nim", "Solidity", "V", "Ada", "D", "Prolog", "Scheme", "Common Lisp",
+})
+IGNORED_DIRS = frozenset({"node_modules", "vendor", "vendors", "dist", "build",
+    ".venv", "venv", "__pycache__", ".git", ".idea", ".pytest_cache",
+    "third_party", "third-party", "external", "generated", "site-packages"})
+
+def add_package(groups, name):
+    name = re.sub(r"[-_.]+", "-", str(name).lower().strip())
+    for i, mapping in PACKAGE_GROUPS.items():
+        if name in mapping:
+            groups[i].add(mapping[name])
+
+def dependency_name(spec):
+    match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9_.-]*)", str(spec))
+    return match.group(1) if match else ""
+
+def file_evidence(groups, path):
+    """Filename evidence only for format/tool-specific files; no generic YAML inference."""
+    path = path.lower()
+    name = path.rsplit("/", 1)[-1]
+    suffix = Path(name).suffix
+    formats = {".yaml": "YAML", ".yml": "YAML", ".toml": "TOML",
+               ".json": "JSON", ".csv": "CSV", ".xml": "XML",
+               ".ini": "INI", ".jsonl": "JSONL", ".parquet": "Parquet"}
+    if suffix in formats:
+        groups[8].add(formats[suffix])
+    if suffix == ".sql":
+        groups[2].add("SQL")
+    if suffix in {".sqlite", ".sqlite3"}:
+        groups[2].add("SQLite")
+    if suffix in {".sh", ".bash"}:
+        groups[9].add("Shell")
+    if suffix == ".bash" or name in {".bashrc", ".bash_profile"}:
+        groups[9].add("Bash")
+    if suffix == ".ps1":
+        groups[9].add("PowerShell")
+    if name in {"dockerfile", "containerfile"} or name.startswith("dockerfile.") or name in {
+        "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}:
+        groups[5].add("Docker")
+    if suffix == ".tf":
+        groups[5].add("Terraform")
+    if name == "chart.yaml":
+        groups[5].add("Helm")
+    if name == "nginx.conf" or path.startswith("nginx/"):
+        groups[5].add("Nginx")
+    if name in {"ansible.cfg", "ansible.yml", "ansible.yaml"}:
+        groups[5].add("Ansible")
+    if path.startswith(".github/workflows/") and suffix in {".yml", ".yaml"}:
+        groups[6].add("GitHub Actions")
+    for n, tech in {".gitlab-ci.yml": "GitLab CI", "jenkinsfile": "Jenkins",
+                    "azure-pipelines.yml": "Azure Pipelines", ".travis.yml": "Travis CI"}.items():
+        if name == n: groups[6].add(tech)
+    if path.startswith(".circleci/") and name == "config.yml":
+        groups[6].add("CircleCI")
+    for names, i, tech in [
+        ({"uv.lock"}, 7, "uv"), ({"pipfile", "pipfile.lock"}, 7, "Pipenv"),
+        ({"poetry.lock"}, 7, "Poetry"), ({"pdm.lock"}, 7, "PDM"),
+        ({"pom.xml", "mvnw"}, 7, "Maven"),
+        ({"build.gradle", "build.gradle.kts", "gradlew"}, 7, "Gradle"),
+        ({"requirements.txt"}, 7, "pip"),
+        ({"package-lock.json"}, 7, "npm"), ({"pnpm-lock.yaml"}, 7, "pnpm"),
+        ({"yarn.lock"}, 7, "Yarn"), ({"cargo.toml", "cargo.lock"}, 7, "Cargo"),
+        ({"go.mod"}, 7, "Go modules"),
+        ({"ruff.toml", ".ruff.toml"}, 4, "Ruff"), ({"pytest.ini"}, 4, "Pytest"),
+        ({"mypy.ini", ".mypy.ini"}, 4, "mypy"), ({"pyrightconfig.json"}, 4, "Pyright"),
+        ({".flake8"}, 4, "Flake8"), ({".pylintrc"}, 4, "Pylint"),
+        ({"tox.ini"}, 4, "tox"), ({"noxfile.py"}, 4, "nox"),
+        ({".pre-commit-config.yaml"}, 4, "pre-commit"),
+        ({".coveragerc"}, 4, "Coverage.py"), ({"manage.py"}, 1, "Django"),
+        ({"makefile", "gnumakefile"}, 9, "Make"), ({"cmakelists.txt"}, 9, "CMake"),
+        ({"openapi.yaml", "openapi.yml", "openapi.json", "swagger.yaml", "swagger.json"}, 3, "OpenAPI"),
+    ]:
+        if name in names: groups[i].add(tech)
+    if name.endswith(".postman_collection.json"):
+        groups[3].add("Postman")
+    if suffix == ".proto":
+        groups[3].add("Protocol Buffers")
+
+def manifest_evidence(groups, path, content):
+    name = path.lower().rsplit("/", 1)[-1]
+    try:
+        if name in {"pyproject.toml", "pipfile"}:
+            data = tomllib.loads(content)
+            if name == "pyproject.toml":
+                project = data.get("project", {})
+                specs = list(project.get("dependencies", []))
+                for values in project.get("optional-dependencies", {}).values():
+                    specs.extend(values)
+                for values in data.get("dependency-groups", {}).values():
+                    specs.extend(v for v in values if isinstance(v, str))
+                for spec in specs:
+                    add_package(groups, dependency_name(spec))
+                for tool, config in data.get("tool", {}).items():
+                    add_package(groups, tool)
+                    if tool == "poetry" and isinstance(config, dict):
+                        for dep in config.get("dependencies", {}):
+                            add_package(groups, dep)
+                        for group in config.get("group", {}).values():
+                            for dep in group.get("dependencies", {}):
+                                add_package(groups, dep)
+                for spec in data.get("build-system", {}).get("requires", []):
+                    add_package(groups, dependency_name(spec))
+            else:
+                for section in ("packages", "dev-packages"):
+                    for dep in data.get(section, {}): add_package(groups, dep)
+        elif name == "package.json":
+            data = json.loads(content)
+            for section in ("dependencies", "devDependencies", "optionalDependencies"):
+                for dep in data.get(section, {}): add_package(groups, dep)
+        elif name.startswith("requirements") and name.endswith((".txt", ".in")):
+            for line in content.splitlines():
+                add_package(groups, dependency_name(line))
+            groups[7].add("pip")
+        elif name == "pom.xml":
+            import xml.etree.ElementTree as ET
+            root = ET.fromstring(content)
+            for dep in root.findall(".//{*}dependency/{*}artifactId"):
+                add_package(groups, dep.text or "")
+        elif name.endswith(".py"):
+            tree = ast.parse(content)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names: add_package(groups, alias.name.split(".")[0])
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    add_package(groups, node.module.split(".")[0])
+            if "FastAPI" in groups[1] and any(
+                    isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
+                            and d.func.attr in {"get", "post", "put", "patch", "delete"}
+                            for d in node.decorator_list)
+                    for node in ast.walk(tree)):
+                groups[3].update({"REST", "OpenAPI"})
+        elif name.endswith((".sh", ".bash")):
+            if re.match(r"^#![^\n]*\bbash\b", content):
+                groups[9].add("Bash")
+        elif name in {"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}:
+            for image_name, label in (("postgres", "PostgreSQL"), ("mysql", "MySQL"),
+                                      ("mariadb", "MariaDB"), ("mongo", "MongoDB"),
+                                      ("redis", "Redis")):
+                if re.search(r"(?im)^\s*image:\s*['\"]?(?:docker\.io/)?(?:library/)?"
+                             + image_name + r"(?=[:@\s'\"]|$)", content):
+                    groups[2].add(label)
+        elif name.endswith(".tf"):
+            for provider, label in (("aws", "AWS"), ("azurerm", "Azure"), ("google", "Google Cloud")):
+                if re.search(r'(?m)^\s*provider\s+"' + provider + r'"\s*\{', content):
+                    groups[5].add(label)
+        elif path.lower().startswith(".github/workflows/"):
+            if re.search(r"(?m)^\s*(?:push|pull_request)\s*:", content) and re.search(
+                    r"\b(?:pytest|ruff|mvn test|gradle test|npm test|go test|cargo test)\b", content):
+                groups[6].add("CI/CD")
+        elif name == "setup.cfg":
+            import configparser
+            config = configparser.ConfigParser(interpolation=None)
+            config.read_string(content)
+            for line in config.get("options", "install_requires", fallback="").splitlines():
+                add_package(groups, dependency_name(line))
+    except (ValueError, SyntaxError, TypeError, AttributeError, KeyError):
+        # Unsupported/malformed manifests are not positive detection evidence.
+        return
+    except Exception as error:
+        # XML/config parser errors should not stop the profile update.
+        if isinstance(error, (OSError, RuntimeError, MemoryError)):
+            raise
+        return
+
+def engineering_skills(repos):
+    groups = [set() for _ in SKILL_CATEGORIES]
+    # User-approved manual override: place recognized names into their group.
+    for label in MANUAL_SKILLS:
+        if label in LANGUAGE_NAMES:
+            groups[0].add(label)
+        elif label in {"Linux", "Bash", "PowerShell", "Windows", "macOS", "Git"}:
+            groups[6 if label == "Git" else 9].add(label)
+        else:
+            for i, mapping in PACKAGE_GROUPS.items():
+                if label in mapping.values():
+                    groups[i].add(label)
     for repo in repos:
-        if repo["fork"] or repo["name"].lower() == USERNAME.lower():
+        if (repo.get("fork") or repo.get("private") or repo.get("disabled")
+                or repo["name"].lower() == USERNAME.lower()
+                or repo["name"].lower().endswith(".github.io")):
             continue
-        path = quote(repo["full_name"], safe="/")
-        counts.update(request_json(f"/repos/{path}/languages"))
-    return counts
+        base = "/repos/" + quote(repo["full_name"], safe="/")
+        languages = request_json(base + "/languages")
+        groups[0].update(name for name, size in languages.items()
+                         if size > 0 and name in LANGUAGE_NAMES)
+        if languages.get("Shell", 0): groups[9].add("Shell")
+        if languages.get("PowerShell", 0): groups[9].add("PowerShell")
+        if languages.get("SQL", 0): groups[2].add("SQL")
+        try:
+            branch = quote(repo.get("default_branch") or "main", safe="")
+            tree = request_json(base + "/git/trees/" + branch + "?recursive=1")
+        except HTTPError as error:
+            if error.code in (404, 409):
+                print("No readable default-branch tree for " + repo["full_name"])
+                continue
+            raise
+        if tree.get("truncated"):
+            print("Partial tree for " + repo["full_name"])
+        files = [f for f in tree.get("tree", []) if f.get("type") == "blob"
+                 and f.get("mode") != "120000"
+                 and not (set(f["path"].lower().split("/")[:-1]) & IGNORED_DIRS)]
+        if files:
+            groups[6].update({"Git", "GitHub"})
+        manifests, sources = [], []
+        for f in files:
+            path = f["path"]
+            file_evidence(groups, path)
+            name = path.lower().rsplit("/", 1)[-1]
+            if not (0 < f.get("size", 0) <= 100_000) or not f.get("sha"):
+                continue
+            if (name in {"pyproject.toml", "pipfile", "package.json", "pom.xml", "setup.cfg"}
+                or (name.startswith("requirements") and name.endswith((".txt", ".in")))
+                or name in {"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}
+                or name.endswith(".tf") or path.lower().startswith(".github/workflows/")):
+                manifests.append(f)
+            elif name.endswith((".py", ".sh", ".bash")):
+                sources.append(f)
+        # Bounded sampling keeps API requests reasonable. Prefer manifests and entry points.
+        manifests.sort(key=lambda f: (f["path"].count("/"), f["path"]))
+        sources.sort(key=lambda f: (f["path"].rsplit("/", 1)[-1] not in
+            {"main.py", "app.py", "manage.py", "test_main.py", "conftest.py"},
+            f["path"].count("/"), f["path"]))
+        for f in manifests[:20] + sources[:12]:
+            try:
+                blob = request_json(base + "/git/blobs/" + f["sha"])
+                if blob.get("encoding") == "base64":
+                    content = base64.b64decode(blob["content"]).decode("utf-8", errors="replace")
+                    manifest_evidence(groups, f["path"], content)
+            except HTTPError as error:
+                if error.code != 404: raise
+    return groups
+
 
 def streaks(calendar):
     days = sorted((date.fromisoformat(day["date"]), day["contributionCount"])
@@ -200,8 +490,9 @@ def header():
                     'stroke="#FFFFFF" stroke-opacity=".1"/>'
                     for r in (22, 37, 52, 67, 82))
     body = (background + lines
+            + text(760, 66, "</>", "#D1FAE5", 32, 700, "middle")
             + text(26, 45, "Shaik Amair Ahmed", "#FFFFFF", 30, 700)
-            + text(26, 75, "Software Engineering · Computer Science · Cybersecurity",
+            + text(26, 75, "Software Engineering · Cybersecurity",
                    "#D1FAE5", 16))
     return svg(820, 108, body, "Shaik Amair Ahmed")
 
@@ -212,7 +503,7 @@ def button(label, color):
 
 def repo_card(repo, p):
     w, h = 400, 136
-    accent = p["green"] if repo["pinned"] else p["border"]
+    accent = p["green"]
     body = panel(w, h, p)
     body += f'<rect x="14" y="1" width="372" height="4" rx="2" fill="{accent}"/>'
     name = (repo["name"] if repo["full_name"].split("/")[0].lower() == USERNAME.lower()
@@ -237,8 +528,8 @@ def repo_card(repo, p):
     body += text(382, 115, f'Forks {repo["forks"]:,}', p["muted"], 12, anchor="end")
     return svg(w, h, body, name + " — " + desc)
 
-def analytics(user, repos, languages, p):
-    """Two independently wrapping, equal-sized cards."""
+def analytics(user, repos, p):
+    """Six statistics and an independent streak card."""
     c = user["contributionsCollection"]
     calendar = c["contributionCalendar"]
     current, longest = streaks(calendar)
@@ -248,94 +539,192 @@ def analytics(user, repos, languages, p):
         ("Pull requests · 1y", c["totalPullRequestContributions"]),
         ("Issues · 1y", c["totalIssueContributions"]),
         ("Public repos", len(repos)),
-        ("Repos committed to · 1y", c["totalRepositoriesWithContributedCommits"]),
-        ("Followers", user["followers"]["totalCount"]),
         ("Contributions · 1y", calendar["totalContributions"]),
     ]
-    body = panel(400, 266, p)
+    body = panel(400, 218, p)
+    body += text(18, 25, "GitHub Statistics", p["text"], 15, 700)
     for i, (label, value) in enumerate(metrics):
-        x, y = 100 + (i % 2) * 200, 36 + (i // 2) * 61
+        x, y = 100 + (i % 2) * 200, 58 + (i // 2) * 60
         body += text(x, y, f"{value:,}", p["green"], 24, 700, "middle")
-        body += text(x, y+19, label, p["muted"], 12, anchor="middle")
-    stats = svg(400, 266, body, "GitHub statistics")
+        body += text(x, y+19, label, p["muted"], 12, 700, anchor="middle")
+    stats = svg(400, 218, body, "GitHub statistics")
 
-    body = panel(400, 266, p)
+    body = panel(400, 108, p)
+    body += text(18, 25, "Contribution Streaks", p["text"], 15, 700)
     for x, label, value in [(100, "Current streak · days", current),
                             (300, "Longest streak · days", longest)]:
-        body += text(x, 36, f"{value:,}", p["gold"], 24, 700, "middle")
-        body += text(x, 55, label, p["muted"], 12, anchor="middle")
-    body += f'<path d="M16 72 H384" stroke="{p["border"]}"/>'
-    body += text(18, 98, "Programming Languages", p["text"], 15, 700)
-    total = sum(languages.values())
-    if total:
-        entries = languages.most_common(4)
-        rest = total - sum(n for _, n in entries)
-        if rest:
-            entries.append(("Other", rest))
-        palette = ["#3572A5", "#B07219", "#0D9488", "#8B5CF6", "#64748B"]
-        colors = [LANG_COLORS.get(lang, palette[i]) for i,(lang,_) in enumerate(entries)]
-        import math
-        circumference = 2 * math.pi * 44
-        offset = 0
-        for i, ((lang, value), color) in enumerate(zip(entries, colors)):
-            length = circumference * value / total
-            body += (f'<circle cx="80" cy="177" r="44" fill="none" stroke="{color}" '
-                     f'stroke-width="14" stroke-dasharray="{length:.4f} {circumference:.4f}" '
-                     f'stroke-dashoffset="{-offset:.4f}" transform="rotate(-90 80 177)"/>')
-            offset += length
-            y = 129 + i * 25
-            body += f'<circle cx="157" cy="{y-4}" r="5" fill="{color}"/>'
-            body += text(170, y, short(lang, 20), p["muted"], 13)
-            body += text(380, y, f"{value/total:.1%}", p["text"], 13, 700, "end")
-        body += text(80, 183, len(languages), p["text"], 22, 700, "middle")
+        body += text(x, 59, f"{value:,}", p["gold"], 25, 700, "middle")
+        body += text(x, 82, label, p["muted"], 12, 700, anchor="middle")
+    streak = svg(400, 108, body, "Contribution streaks")
+
+    return stats, streak
+
+
+def skills_card(groups, p, mobile=False):
+    """Display the same evidence in ten desktop categories or five mobile groups."""
+    width = 400 if mobile else 820
+    if mobile:
+        columns = [[(title, set().union(*(groups[i] for i in indices)))
+                    for title, indices in MOBILE_GROUPS]]
     else:
-        body += text(18, 150, "No language data available.", p["muted"], 14)
-    return stats, svg(400, 266, body, "Streaks and Programming Languages")
+        columns = [[(SKILL_CATEGORIES[i], groups[i]) for i in range(start, start+5)]
+                   for start in (0, 5)]
+    column_width = 368 if mobile else 384
+    body = ""
+    bottom = 45
+    for index, column in enumerate(columns):
+        x0 = 16 + index * 410
+        y = 52
+        for title, names in column:
+            if not names:
+                continue
+            body += text(x0, y, title, p["green"], 14, 700)
+            y += 12
+            x = x0
+            for name in sorted(names, key=str.casefold):
+                # Generous width for the font plus comfortable interior padding.
+                w = max(42, len(name) * 7.8 + 20)
+                if x > x0 and x + w > x0 + column_width:
+                    x = x0
+                    y += 30
+                body += (f'<rect x="{x}" y="{y}" width="{w:.1f}" height="24" rx="5" '
+                         f'fill="{p["track"]}" stroke="{p["border"]}"/>')
+                body += text(x + 10, y+16, name, p["text"], 12, 600)
+                x += w + 6
+            y += 48
+        bottom = max(bottom, y)
+    if not any(groups):
+        body += text(16, 60, "No repository technologies detected yet.", p["muted"], 14)
+        bottom = 76
+    height = max(84, bottom - 10)
+    body = panel(width, height, p) + text(16, 27, "Engineering Skills", p["text"], 18, 700) + body
+    return svg(width, height, body, "Engineering Skills")
 
 
-def contribution_cards(calendar, p, mode):
-    """Split the full trailing year into two consecutive, wrapping panels."""
+def skills_picture():
+    base = "assets/profile/skills"
+    return (
+        f'<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" '
+        f'srcset="{base}-dark.svg"/>'
+        f'<source media="(min-width: 900px)" srcset="{base}-light.svg"/>'
+        f'<source media="(prefers-color-scheme: dark)" srcset="{base}-mobile-dark.svg"/>'
+        f'<img width="100%" src="{base}-mobile-light.svg" alt="Engineering Skills"/></picture>')
+
+
+def recent_calendar(calendar):
+    """Filter to six rolling calendar months; retain original date/week boundaries."""
+    days = [date.fromisoformat(d["date"]) for w in calendar["weeks"]
+            for d in w["contributionDays"]]
+    if not days:
+        return {"weeks": [], "totalContributions": 0}
+    latest = max(days)
+    year, month0 = divmod(latest.year * 12 + latest.month - 1 - 6, 12)
+    cutoff = date(year, month0 + 1, min(latest.day, monthrange(year, month0 + 1)[1]))
+    weeks = []
+    for week in calendar["weeks"]:
+        segment = [d for d in week["contributionDays"]
+                   if cutoff < date.fromisoformat(d["date"]) <= latest]
+        if segment:
+            weeks.append({"contributionDays": segment})
+    return {"weeks": weeks, "totalContributions": sum(
+        d["contributionCount"] for w in weeks for d in w["contributionDays"])}
+
+
+def contribution_card(calendar, p, mode):
+    """Render the already filtered six-month calendar in one responsive panel."""
     palette = (["#EBEDF0", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
                if mode == "light" else
                ["#161B22", "#0E4429", "#006D32", "#26A641", "#39D353"])
     levels = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
               "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
     weeks = calendar["weeks"]
-    half = (len(weeks) + 1) // 2
-    panels = []
-    for index, segment in enumerate((weeks[:half], weeks[half:])):
-        step = min(13, 345 / max(len(segment), 1))
-        side = step - 2
-        body = panel(400, 172, p)
-        dates = [date.fromisoformat(d["date"]) for week in segment
-                 for d in week["contributionDays"]]
-        title = (f'{dates[0]:%b %Y} – {dates[-1]:%b %Y}' if dates else "No data")
-        body += text(15, 24, title, p["text"], 15, 700)
+    segment = weeks
+    step = min(13, 345 / max(len(segment), 1))
+    side = step - 2
+    body = panel(400, 172, p)
+    dates = [date.fromisoformat(d["date"]) for week in segment
+             for d in week["contributionDays"]]
+    title = (f'{dates[0]:%b %Y} – {dates[-1]:%b %Y}' if dates else "No data")
+    body += text(15, 24, title, p["text"], 15, 700)
+    seen = set()
+    last_label_x = -100
+    for col, week in enumerate(segment):
+        x = 42 + col * step
+        for day in week["contributionDays"]:
+            when = date.fromisoformat(day["date"])
+            month = (when.year, when.month)
+            if month not in seen and x - last_label_x >= 26:
+                body += text(x, 44, when.strftime("%b"), p["muted"], 10)
+                last_label_x = x
+                seen.add(month)
+            row = (when.weekday() + 1) % 7
+            count = day["contributionCount"]
+            level = levels.get(day.get("contributionLevel"), 0 if count == 0 else 1)
+            body += (f'<rect x="{x:.2f}" y="{53 + row * 13}" width="{side:.2f}" '
+                     f'height="10.5" rx="2" fill="{palette[level]}">'
+                     f'<title>{when.isoformat()}: {count} contributions</title></rect>')
+    for row, label in [(1, "Mon"), (3, "Wed"), (5, "Fri")]:
+        body += text(12, 61 + row * 13, label, p["muted"], 10)
+    body += text(242, 157, "Less", p["muted"], 10)
+    for i, color in enumerate(palette):
+        body += f'<rect x="{269+i*13}" y="148" width="10" height="10" rx="2" fill="{color}"/>'
+    body += text(337, 157, "More", p["muted"], 10)
+    return svg(400, 172, body, "Daily GitHub contributions: " + title)
+
+def mobile_contribution_card(calendar, p, mode):
+    """One six-month card, with weeks wrapped into two rows for larger squares."""
+    palette = (["#E1E6E4", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
+               if mode == "light" else
+               ["#30363D", "#0E4429", "#006D32", "#26A641", "#39D353"])
+    levels = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
+              "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
+    weeks = calendar["weeks"]
+    halfway = (len(weeks) + 1) // 2
+    segments = (weeks[:halfway], weeks[halfway:])
+    dates = [date.fromisoformat(d["date"]) for w in weeks for d in w["contributionDays"]]
+    title = f"{min(dates):%b %Y} – {max(dates):%b %Y}" if dates else "No data"
+    body = panel(400, 392, p)
+    body += text(15, 25, title, p["text"], 17, 700)
+    step = min(24, 342 / max(halfway, 1))
+    for index, segment in enumerate(segments):
+        top = 55 + index * 161
         seen = set()
-        last_label_x = -100
+        last_x = -100
         for col, week in enumerate(segment):
-            x = 42 + col * step
+            x = 44 + col * step
             for day in week["contributionDays"]:
                 when = date.fromisoformat(day["date"])
                 month = (when.year, when.month)
-                if month not in seen and x - last_label_x >= 26:
-                    body += text(x, 44, when.strftime("%b"), p["muted"], 10)
-                    last_label_x = x
+                if month not in seen and x - last_x >= 33:
+                    body += text(x, top-8, when.strftime("%b"), p["muted"], 12, 700)
+                    last_x = x
                     seen.add(month)
                 row = (when.weekday() + 1) % 7
                 count = day["contributionCount"]
                 level = levels.get(day.get("contributionLevel"), 0 if count == 0 else 1)
-                body += (f'<rect x="{x:.2f}" y="{53 + row * 13}" width="{side:.2f}" '
-                         f'height="10.5" rx="2" fill="{palette[level]}">'
+                body += (f'<rect x="{x:.2f}" y="{top + row*20}" width="18" height="18" '
+                         f'rx="2.5" fill="{palette[level]}">'
                          f'<title>{when.isoformat()}: {count} contributions</title></rect>')
         for row, label in [(1, "Mon"), (3, "Wed"), (5, "Fri")]:
-            body += text(12, 61 + row * 13, label, p["muted"], 10)
-        body += text(242, 157, "Less", p["muted"], 10)
-        for i, color in enumerate(palette):
-            body += f'<rect x="{269+i*13}" y="148" width="10" height="10" rx="2" fill="{color}"/>'
-        body += text(337, 157, "More", p["muted"], 10)
-        panels.append(svg(400, 172, body, "Daily GitHub contributions: " + title))
-    return panels
+            body += text(10, top + row*20 + 13, label, p["muted"], 11, 700)
+    body += text(223, 378, "Less", p["muted"], 12)
+    for i, color in enumerate(palette):
+        body += f'<rect x="{253+i*19}" y="365" width="16" height="16" rx="2" fill="{color}"/>'
+    body += text(351, 378, "More", p["muted"], 12)
+    return svg(400, 392, body, "Daily GitHub contributions: " + title)
+
+
+def calendar_picture():
+    """Use a larger-cell mobile fallback, and retain the compact desktop grid."""
+    base = "assets/profile/contributions"
+    return (
+        f'<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" '
+        f'srcset="{base}-dark.svg"/>'
+        f'<source media="(min-width: 900px)" srcset="{base}-light.svg"/>'
+        f'<source media="(prefers-color-scheme: dark)" srcset="{base}-mobile-dark.svg"/>'
+        f'<img width="360" src="{base}-mobile-light.svg" '
+        'alt="Daily contributions over the last six months"/></picture>')
+
 
 def md_text(value):
     return "".join(f"&#{ord(c)};" if c in "|[]*_`~\\<>&!" else c
@@ -405,8 +794,9 @@ def replace_section(source, name, content):
         raise ValueError(f"Invalid {name} marker order.")
     return source[:a] + start + "\n\n" + content + "\n\n" + source[b:]
 
-def generate(user, repos, languages, activity=None):
+def generate(user, repos, skills, activity=None):
     selected = choose_projects(user, repos)
+    calendar = recent_calendar(user["contributionsCollection"]["contributionCalendar"])
     # Validate the template before changing output files.
     source = README.read_text(encoding="utf-8")
     # Upgrade the original header only; never replace custom profile text.
@@ -415,17 +805,27 @@ def generate(user, repos, languages, activity=None):
                   '<img width="100%" src="assets/profile/header-mobile.svg" '
                   'alt="Shaik Amair Ahmed — Software Engineering · Computer Science · Cybersecurity"/></picture>')
     source = source.replace(old_header, new_header, 1)
+    source = source.replace(
+        'alt="Shaik Amair Ahmed — Software Engineering · Computer Science · Cybersecurity"',
+        'alt="Shaik Amair Ahmed — Software Engineering · Cybersecurity"')
+    source = source.replace("Computer Science undergraduate at Louisiana Tech University and SOC Analyst,",
+                            "Computer Science undergraduate and SOC Analyst,", 1)
+    linkedin = "[![LinkedIn](assets/profile/linkedin.svg)](https://www.linkedin.com/in/shaikamairahmed/)"
+    email = "[![Email](assets/profile/email.svg)](mailto:shaikamairahmed89@gmail.com)"
+    if email not in source and linkedin in source:
+        source = source.replace(linkedin, linkedin + " " + email, 1)
     links = []
     for index, repo in enumerate(selected, 1):
         image = picture(f"repo-{index}", repo["full_name"], "360")
         links.append(f'<a href="{esc(repo["url"])}">{image}</a>')
-        print(("PINNED " if repo["pinned"] else "RECENT ") + repo["full_name"])
+        print("PINNED " + repo["full_name"])
     rows = ['<p align="center">' + " ".join(links[i:i+2]) + '</p>'
             for i in range(0, len(links), 2)]
-    source = replace_section(source, "REPOS", "\n\n".join(rows) or "No public projects yet.")
+    source = replace_section(source, "REPOS", "\n\n".join(rows) or "No pinned repositories.")
     source = replace_section(source, "ANALYTICS",
-        '<p align="center">' + picture("stats", "GitHub statistics", "360") + " " + picture("languages", "Streaks and Programming Languages", "360") + '</p>'
-        + "\n\n<sub>Activity and streaks use the trailing-year GitHub calendar; counts reflect data visible to the workflow token.</sub>")
+        '<p align="center">' + picture("stats", "GitHub statistics", "360")
+        + '</p>\n\n' + skills_picture()
+        + '\n\n<p align="center">' + picture("streaks", "Contribution streaks", "360") + '</p>')
     # Remove only the previously generated recent-commit table, if installed.
     old_start, old_end = "<!-- COMMITS:START -->", "<!-- COMMITS:END -->"
     if source.count(old_start) == 1 and source.count(old_end) == 1:
@@ -439,9 +839,8 @@ def generate(user, repos, languages, activity=None):
     if "<!-- CALENDAR:START -->" not in source and "<!-- CALENDAR:END -->" not in source:
         source = source.rstrip() + "\n\n## Contribution Calendar\n\n<!-- CALENDAR:START -->\n<!-- CALENDAR:END -->\n"
     source = replace_section(source, "CALENDAR",
-        f'**{user["contributionsCollection"]["contributionCalendar"]["totalContributions"]:,} contributions in the last year**\n\n'
-        + '<p align="center">' + picture("contributions-1", "Daily contributions: first half of trailing year", "360")
-        + " " + picture("contributions-2", "Daily contributions: second half of trailing year", "360") + '</p>')
+        f'**{calendar["totalContributions"]:,} contributions in the last 6 months**\n\n'
+        + '<p align="center">' + calendar_picture() + '</p>')
     # Rename only our generated calendar heading if a prior version used it.
     source = source.replace("## Contribution Activity\n\n<!-- CALENDAR:START -->",
                             "## Contribution Calendar\n\n<!-- CALENDAR:START -->", 1)
@@ -457,21 +856,27 @@ def generate(user, repos, languages, activity=None):
         '<defs><linearGradient id="g"><stop stop-color="#064E3B"/>'
         '<stop offset="1" stop-color="#0D9488"/></linearGradient></defs>'
         '<rect width="400" height="106" rx="12" fill="url(#g)"/>'
+        + text(371, 34, "</>", "#D1FAE5", 25, 700, "end")
         + text(17, 34, "Shaik Amair Ahmed", "#FFFFFF", 25, 700)
-        + text(17, 62, "Software Engineering · Computer Science", "#D1FAE5", 14)
-        + text(17, 83, "Cybersecurity", "#D1FAE5", 14),
+        + text(17, 70, "Software Engineering · Cybersecurity", "#D1FAE5", 15),
         "Shaik Amair Ahmed"))
     write_svg("portfolio.svg", button("Portfolio", "#087F5B"))
     write_svg("linkedin.svg", button("LinkedIn", "#334155"))
+    write_svg("email.svg", button("Email", "#9A6700"))
     for mode, theme in THEMES.items():
         for index, repo in enumerate(selected, 1):
             write_svg(f"repo-{index}-{mode}.svg", repo_card(repo, theme))
-        stats, language = analytics(user, repos, languages, theme)
+        stats, streak = analytics(user, repos, theme)
         write_svg(f"stats-{mode}.svg", stats)
-        write_svg(f"languages-{mode}.svg", language)
-        for index, card in enumerate(contribution_cards(
-                user["contributionsCollection"]["contributionCalendar"], theme, mode), 1):
-            write_svg(f"contributions-{index}-{mode}.svg", card)
+        write_svg(f"skills-{mode}.svg", skills_card(skills, theme))
+        write_svg(f"skills-mobile-{mode}.svg", skills_card(skills, theme, mobile=True))
+        (ASSETS / f"languages-{mode}.svg").unlink(missing_ok=True)
+        write_svg(f"streaks-{mode}.svg", streak)
+        write_svg(f"contributions-{mode}.svg", contribution_card(calendar, theme, mode))
+        write_svg(f"contributions-mobile-{mode}.svg", mobile_contribution_card(calendar, theme, mode))
+        # Retire the two panels from the previous version.
+        for index in (1, 2):
+            (ASSETS / f"contributions-{index}-{mode}.svg").unlink(missing_ok=True)
     # Remove only obsolete numbered card assets generated by this script.
     for index in range(len(selected)+1, MAX_REPOS+1):
         for mode in THEMES:
@@ -483,7 +888,7 @@ def generate(user, repos, languages, activity=None):
 def main():
     user = github_profile()
     repos = public_repositories()
-    generate(user, repos, language_bytes(repos), contribution_activity())
+    generate(user, repos, engineering_skills(repos), contribution_activity())
 
 if __name__ == "__main__":
     main()
