@@ -1,10 +1,11 @@
 
 import json
 import os
+
 from pathlib import Path
+from html import escape
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
-from html import escape
 
 
 # ==========================================
@@ -12,7 +13,8 @@ from html import escape
 # ==========================================
 
 USERNAME = "techwithamair"
-MAX_REPOS = 6
+
+MAX_REPOS = 4
 CARDS_PER_ROW = 2
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,22 +23,12 @@ README_PATH = ROOT / "README.md"
 START_MARKER = "<!-- REPOS:START -->"
 END_MARKER = "<!-- REPOS:END -->"
 
-GRAPHQL_API = "https://api.github.com/graphql"
 REST_API = "https://api.github.com"
+GRAPHQL_API = "https://api.github.com/graphql"
 
 CARD_API = (
     "https://github-readme-stats.vercel.app/api/pin/"
 )
-
-THEME = {
-    "bg_color": "141a2c",
-    "title_color": "a5b4fc",
-    "text_color": "cbd5e1",
-    "icon_color": "a78bfa",
-    "border_color": "383558",
-    "border_radius": "12",
-    "show_owner": "false",
-}
 
 TOKEN = (
     os.getenv("GH_READ_TOKEN")
@@ -77,18 +69,18 @@ def request_json(url, payload=None):
 
 
 # ==========================================
-# FETCH ACTUAL PINNED REPOSITORIES
+# FETCH PINNED REPOSITORIES
 # ==========================================
 
 def fetch_pinned_repositories():
 
     if not TOKEN:
         raise RuntimeError(
-            "GitHub token required to fetch pinned repositories."
+            "GitHub authentication is required."
         )
 
     query = """
-    query GetPinnedRepositories($login: String!) {
+    query PinnedRepositories($login: String!) {
       user(login: $login) {
         pinnedItems(first: 6, types: [REPOSITORY]) {
           nodes {
@@ -96,19 +88,10 @@ def fetch_pinned_repositories():
               name
               nameWithOwner
               url
-              description
               isPrivate
-              isArchived
               isDisabled
-              isFork
-              pushedAt
-              stargazerCount
-              forkCount
               owner {
                 login
-              }
-              primaryLanguage {
-                name
               }
             }
           }
@@ -117,32 +100,28 @@ def fetch_pinned_repositories():
     }
     """
 
-    payload = {
-        "query": query,
-        "variables": {
-            "login": USERNAME,
-        },
-    }
-
     result = request_json(
         GRAPHQL_API,
-        payload,
+        {
+            "query": query,
+            "variables": {
+                "login": USERNAME,
+            },
+        },
     )
 
     if result.get("errors"):
         raise RuntimeError(
-            f"Unable to retrieve pinned repositories: "
-            f"{result['errors']}"
+            f"GraphQL error: {result['errors']}"
         )
 
     user = result.get("data", {}).get("user")
 
     if not user:
-        raise RuntimeError(
-            "GitHub user was not found."
-        )
+        raise RuntimeError("GitHub user not found.")
 
     nodes = user["pinnedItems"]["nodes"]
+
     repositories = []
 
     for repo in nodes:
@@ -164,15 +143,6 @@ def fetch_pinned_repositories():
             "full_name": repo["nameWithOwner"],
             "owner": repo["owner"]["login"],
             "html_url": repo["url"],
-            "description": repo["description"],
-            "language": (
-                repo["primaryLanguage"]["name"]
-                if repo["primaryLanguage"]
-                else None
-            ),
-            "stargazers_count": repo["stargazerCount"],
-            "forks_count": repo["forkCount"],
-            "pushed_at": repo["pushedAt"],
             "pinned": True,
         })
 
@@ -180,7 +150,7 @@ def fetch_pinned_repositories():
 
 
 # ==========================================
-# FETCH ALL PUBLIC OWNED REPOSITORIES
+# FETCH RECENT PUBLIC REPOSITORIES
 # ==========================================
 
 def fetch_recent_repositories():
@@ -222,11 +192,10 @@ def fetch_recent_repositories():
                 "full_name": repo["full_name"],
                 "owner": repo["owner"]["login"],
                 "html_url": repo["html_url"],
-                "description": repo["description"],
-                "language": repo["language"],
-                "stargazers_count": repo["stargazers_count"],
-                "forks_count": repo["forks_count"],
                 "pushed_at": repo["pushed_at"],
+                "stargazers_count": (
+                    repo["stargazers_count"]
+                ),
                 "pinned": False,
             })
 
@@ -247,16 +216,13 @@ def fetch_recent_repositories():
 
 
 # ==========================================
-# PRIORITY SELECTION
+# SELECT PINNED PROJECTS FIRST
 # ==========================================
 
 def select_repositories(pinned, recent):
 
     selected = []
     seen = set()
-
-    # First priority: actual GitHub pins.
-    # Second priority: recent push activity.
 
     for repo in pinned + recent:
 
@@ -275,126 +241,99 @@ def select_repositories(pinned, recent):
 
 
 # ==========================================
-# GENERATE REPOSITORY CARD
+# GENERATE THEME-SPECIFIC CARD URL
 # ==========================================
 
-def generate_card(repo):
+def card_url(repo, theme):
 
     parameters = {
         "username": repo["owner"],
         "repo": repo["name"],
-        **THEME,
+        "theme": theme,
+        "border_radius": 8,
+        "show_owner": (
+            "true"
+            if repo["owner"].lower() != USERNAME.lower()
+            else "false"
+        ),
     }
 
-    # Highlight pinned projects with
-    # a brighter purple border.
+    url = CARD_API + "?" + urlencode(parameters)
 
-    if repo["pinned"]:
-        parameters["border_color"] = "a78bfa"
+    return escape(url, quote=True)
 
-    image_url = (
-        CARD_API + "?" + urlencode(parameters)
-    )
+
+# ==========================================
+# GENERATE ADAPTIVE REPOSITORY CARD
+# ==========================================
+
+def generate_card(repo):
+
+    light_url = card_url(repo, "default")
+    dark_url = card_url(repo, "github_dark")
 
     link = escape(
         repo["html_url"],
         quote=True,
     )
 
-    image_url = escape(
-        image_url,
-        quote=True,
-    )
-
-    alt_text = escape(
-        repo["name"],
+    name = escape(
+        repo["full_name"],
         quote=True,
     )
 
     return (
         f'<a href="{link}">\n'
-        f'  <img width="48%" '
-        f'src="{image_url}" '
-        f'alt="{alt_text}"/>\n'
-        f'</a>'
+        '  <picture>\n'
+        '    <source '
+        'media="(prefers-color-scheme: dark)" '
+        f'srcset="{dark_url}"/>\n'
+        '    <source '
+        'media="(prefers-color-scheme: light)" '
+        f'srcset="{light_url}"/>\n'
+        f'    <img width="49%" src="{light_url}" '
+        f'alt="{name}"/>\n'
+        '  </picture>\n'
+        '</a>'
     )
 
 
 # ==========================================
-# ARRANGE CARDS INTO ROWS
-# ==========================================
-
-def generate_rows(repositories):
-
-    cards = [
-        generate_card(repo)
-        for repo in repositories
-    ]
-
-    rows = []
-
-    for index in range(
-        0, len(cards), CARDS_PER_ROW
-    ):
-
-        row_cards = cards[
-            index:index + CARDS_PER_ROW
-        ]
-
-        rows.append(
-            '<p align="center">\n'
-            + "\n".join(row_cards)
-            + "\n</p>"
-        )
-
-    return "\n\n".join(rows)
-
-
-# ==========================================
-# GENERATE COMPLETE REPOSITORY SECTION
+# GENERATE REPOSITORY SECTION
 # ==========================================
 
 def generate_repository_section(repositories):
 
-    pinned = [
-        repo for repo in repositories
-        if repo["pinned"]
-    ]
-
-    recent = [
-        repo for repo in repositories
-        if not repo["pinned"]
-    ]
-
     sections = [START_MARKER]
-
-    if pinned:
-
-        sections.append(
-            "### 📌 Featured Projects"
-        )
-
-        sections.append(
-            generate_rows(pinned)
-        )
-
-    if recent:
-
-        sections.append(
-            "### Recently Active Repositories"
-        )
-
-        sections.append(
-            generate_rows(recent)
-        )
 
     if not repositories:
 
         sections.append(
-            '<p align="center">'
             "New projects coming soon."
-            "</p>"
         )
+
+    else:
+
+        cards = [
+            generate_card(repo)
+            for repo in repositories
+        ]
+
+        for index in range(
+            0,
+            len(cards),
+            CARDS_PER_ROW,
+        ):
+
+            row_cards = cards[
+                index:index + CARDS_PER_ROW
+            ]
+
+            sections.append(
+                '<p align="center">\n'
+                + "\n".join(row_cards)
+                + "\n</p>"
+            )
 
     sections.append(END_MARKER)
 
@@ -405,12 +344,7 @@ def generate_repository_section(repositories):
 # UPDATE README SAFELY
 # ==========================================
 
-def update_readme(repository_section):
-
-    if not README_PATH.exists():
-        raise FileNotFoundError(
-            "README.md was not found."
-        )
+def update_readme(section):
 
     original = README_PATH.read_text(
         encoding="utf-8"
@@ -421,8 +355,8 @@ def update_readme(repository_section):
         or original.count(END_MARKER) != 1
     ):
         raise ValueError(
-            "README repository markers are "
-            "missing or duplicated."
+            "Repository markers are missing "
+            "or duplicated."
         )
 
     start = original.index(START_MARKER)
@@ -430,19 +364,18 @@ def update_readme(repository_section):
 
     if end < start:
         raise ValueError(
-            "README markers are in the wrong order."
+            "Repository markers are in the wrong order."
         )
 
     end += len(END_MARKER)
 
     updated = (
         original[:start]
-        + repository_section
+        + section
         + original[end:]
     )
 
     if updated == original:
-
         print("README is already up to date.")
         return
 
@@ -460,32 +393,22 @@ def update_readme(repository_section):
 
 def main():
 
-    print("=" * 60)
-    print("GitHub Profile Repository Updater")
-    print("=" * 60)
-
-    print("\nFetching pinned repositories...")
+    print("Fetching pinned repositories...")
 
     pinned = fetch_pinned_repositories()
 
-    print(
-        f"Pinned repositories found: {len(pinned)}"
-    )
+    print(f"Pinned repositories: {len(pinned)}")
 
-    print("\nFetching recently active repositories...")
+    print("Fetching recent repositories...")
 
     recent = fetch_recent_repositories()
-
-    print(
-        f"Eligible repositories found: {len(recent)}"
-    )
 
     selected = select_repositories(
         pinned,
         recent,
     )
 
-    print("\nSelected repository order:\n")
+    print("\nSelected repositories:")
 
     for index, repo in enumerate(selected, 1):
 
@@ -497,10 +420,7 @@ def main():
 
         print(
             f"{index}. [{priority}] "
-            f"{repo['full_name']} | "
-            f"{repo['language'] or 'Unknown'} | "
-            f"Stars: {repo['stargazers_count']} | "
-            f"Forks: {repo['forks_count']}"
+            f"{repo['full_name']}"
         )
 
     section = generate_repository_section(
@@ -509,7 +429,7 @@ def main():
 
     update_readme(section)
 
-    print("\nProfile update completed successfully.")
+    print("Profile update completed.")
 
 
 if __name__ == "__main__":
