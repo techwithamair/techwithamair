@@ -497,9 +497,8 @@ def header():
     return svg(820, 108, body, "Shaik Amair Ahmed")
 
 INTRO_LINES = (
-    "I'm a Computer Science undergraduate and SOC Analyst interested in using",
-    "backend engineering, applied AI engineering, and secure software engineering",
-    "to solve real-world problems.",
+    "I'm a Computer Science undergraduate and SOC analyst interested in solving",
+    "real-world problems through backend engineering, applied AI, and secure software development.",
 )
 INTRO = " ".join(INTRO_LINES)
 
@@ -853,10 +852,10 @@ def generate(user, repos, skills, activity=None):
     source = source.replace("assets/profile/linkedin-mint-v10", "assets/profile/linkedin-green-v11")
     old_intro = ("Computer Science undergraduate and SOC Analyst, interested in building "
                  "reliable software, backend systems, and secure applications.")
-    source = re.sub("^" + re.escape(old_intro) + "$", responsive_picture("intro-v4", INTRO),
+    source = re.sub("^" + re.escape(old_intro) + "$", responsive_picture("intro-v6", INTRO),
                     source, count=1, flags=re.MULTILINE)
-    source = re.sub(r'^<picture><source [^\n]*?srcset="assets/profile/intro-v[123]-dark[.]svg"[^\n]*?</picture>$',
-                    responsive_picture("intro-v4", INTRO), source, count=1, flags=re.MULTILINE)
+    source = re.sub(r'^<picture><source [^\n]*?srcset="assets/profile/intro-v[12345]-dark[.]svg"[^\n]*?</picture>$',
+                    responsive_picture("intro-v6", INTRO), source, count=1, flags=re.MULTILINE)
     # Remove the formerly generated email link (without embedding the address).
     source = re.sub(r"[ \t]*\[!\[Email\]\(assets/profile/email\.svg\)\]\(mailto:[^\r\n)]+\)", "", source)
     portfolio = "[![Portfolio](assets/profile/portfolio.svg)](https://shaikamairahmed.com/)"
@@ -914,8 +913,8 @@ def generate(user, repos, skills, activity=None):
         write_svg(stem + "-mobile.svg", button(label, color, mobile=True))
     (ASSETS / "email.svg").unlink(missing_ok=True)
     for mode, theme in THEMES.items():
-        write_svg(f"intro-v4-{mode}.svg", intro_card(theme))
-        write_svg(f"intro-v4-mobile-{mode}.svg", intro_card(theme, mobile=True))
+        write_svg(f"intro-v6-{mode}.svg", intro_card(theme))
+        write_svg(f"intro-v6-mobile-{mode}.svg", intro_card(theme, mobile=True))
         for index, repo in enumerate(selected, 1):
             card = repo_card(repo, theme)
             write_svg(f"repo-{index}-{mode}.svg", card)
