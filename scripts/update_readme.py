@@ -496,11 +496,30 @@ def header():
                    "#D1FAE5", 16))
     return svg(820, 108, body, "Shaik Amair Ahmed")
 
+INTRO_LINES = (
+    "I'm a Computer Science undergraduate and SOC Analyst with a strong interest in",
+    "backend engineering, applied AI, and secure software development.",
+    "I enjoy exploring system internals and building reliable, scalable applications",
+    "that solve real-world problems.",
+)
+INTRO = " ".join(INTRO_LINES)
+
+
+def intro_card(p, mobile=False):
+    lines = ([line for pair in (INTRO_LINES[:2], INTRO_LINES[2:])
+              for line in textwrap.wrap(" ".join(pair), width=36)] if mobile else INTRO_LINES)
+    w, h = (400 if mobile else 820), 56 + 23 * len(lines)
+    x = 19 if mobile else 26
+    body = panel(w, h, p) + text(x, 30, "About Me", p["green"], 18, 700)
+    for i, line in enumerate(lines):
+        body += text(x, 56 + i * 23, line, p["text"], 16)
+    return svg(w, h, body, INTRO)
+
+
 def button(label, color, mobile=False):
     w, h = (200, 44) if mobile else (410, 44)
     body = f'<rect width="{w}" height="{h}" rx="7" fill="{color}"/>'
-    ink = "#080C0A" if label == "LinkedIn" else "#FFFFFF"
-    body += text(w/2, 28, label, ink, 16, 700, "middle")
+    body += text(w/2, 28, label, "#FFFFFF", 16, 700, "middle")
     return svg(w, h, body, label)
 
 
@@ -518,7 +537,7 @@ def contact_row():
     links = []
     for stem, label, url in [
         ("portfolio-v8", "Portfolio", "https://shaikamairahmed.com/"),
-        ("linkedin-v8", "LinkedIn", "https://www.linkedin.com/in/shaikamairahmed/"),
+        ("linkedin-green-v11", "LinkedIn", "https://www.linkedin.com/in/shaikamairahmed/"),
     ]:
         base = "assets/profile/" + stem
         pic = (f'<picture><source media="(min-width: 900px)" srcset="{base}.svg"/>'
@@ -820,6 +839,8 @@ def generate(user, repos, skills, activity=None):
     calendar = recent_calendar(user["contributionsCollection"]["contributionCalendar"])
     # Validate the template before changing output files.
     source = README.read_text(encoding="utf-8")
+    source = source.replace("assets/profile/linkedin-gold-v9", "assets/profile/linkedin-green-v11")
+    source = source.replace("assets/profile/linkedin-v8", "assets/profile/linkedin-green-v11")
     # Upgrade the original header only; never replace custom profile text.
     old_header = '<img width="100%" src="assets/profile/header.svg" alt="Shaik Amair Ahmed — Software Engineering · Computer Science · Cybersecurity"/>'
     new_header = ('<picture><source media="(min-width: 900px)" srcset="assets/profile/header.svg"/>'
@@ -831,6 +852,13 @@ def generate(user, repos, skills, activity=None):
         'alt="Shaik Amair Ahmed — Software Engineering · Cybersecurity"')
     source = source.replace("Computer Science undergraduate at Louisiana Tech University and SOC Analyst,",
                             "Computer Science undergraduate and SOC Analyst,", 1)
+    source = source.replace("assets/profile/linkedin-mint-v10", "assets/profile/linkedin-green-v11")
+    old_intro = ("Computer Science undergraduate and SOC Analyst, interested in building "
+                 "reliable software, backend systems, and secure applications.")
+    source = re.sub("^" + re.escape(old_intro) + "$", responsive_picture("intro-v3", INTRO),
+                    source, count=1, flags=re.MULTILINE)
+    source = re.sub(r'^<picture><source [^\n]*?srcset="assets/profile/intro-v[12]-dark[.]svg"[^\n]*?</picture>$',
+                    responsive_picture("intro-v3", INTRO), source, count=1, flags=re.MULTILINE)
     # Remove the formerly generated email link (without embedding the address).
     source = re.sub(r"[ \t]*\[!\[Email\]\(assets/profile/email\.svg\)\]\(mailto:[^\r\n)]+\)", "", source)
     portfolio = "[![Portfolio](assets/profile/portfolio.svg)](https://shaikamairahmed.com/)"
@@ -883,11 +911,13 @@ def generate(user, repos, skills, activity=None):
         + text(17, 70, "Software Engineering · Cybersecurity", "#D1FAE5", 15),
         "Shaik Amair Ahmed"))
     for stem, label, color in [("portfolio-v8", "Portfolio", "#087F5B"),
-                               ("linkedin-v8", "LinkedIn", THEMES["light"]["gold"])]:
+                               ("linkedin-green-v11", "LinkedIn", "#087F5B")]:
         write_svg(stem + ".svg", button(label, color))
         write_svg(stem + "-mobile.svg", button(label, color, mobile=True))
     (ASSETS / "email.svg").unlink(missing_ok=True)
     for mode, theme in THEMES.items():
+        write_svg(f"intro-v3-{mode}.svg", intro_card(theme))
+        write_svg(f"intro-v3-mobile-{mode}.svg", intro_card(theme, mobile=True))
         for index, repo in enumerate(selected, 1):
             card = repo_card(repo, theme)
             write_svg(f"repo-{index}-{mode}.svg", card)
