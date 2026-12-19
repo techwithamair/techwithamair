@@ -1,6 +1,6 @@
 <picture><source media="(min-width: 900px)" srcset="assets/profile/header.svg"/><img width="100%" src="assets/profile/header-mobile.svg" alt="Shaik Amair Ahmed — Software Engineering · Cybersecurity"/></picture>
 
-<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/intro-v3-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/intro-v3-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/intro-v3-mobile-dark.svg"/><img width="100%" src="assets/profile/intro-v3-mobile-light.svg" alt="I&#x27;m a Computer Science undergraduate and SOC Analyst with a strong interest in backend engineering, applied AI, and secure software development. I enjoy exploring system internals and building reliable, scalable applications that solve real-world problems."/></picture>
+<picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/intro-v4-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/intro-v4-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/intro-v4-mobile-dark.svg"/><img width="100%" src="assets/profile/intro-v4-mobile-light.svg" alt="I&#x27;m a Computer Science undergraduate and SOC Analyst interested in using backend engineering, applied AI engineering, and secure software engineering to solve real-world problems."/></picture>
 
 <p align="center"><a href="https://shaikamairahmed.com/"><picture><source media="(min-width: 900px)" srcset="assets/profile/portfolio-v8.svg"/><img width="49%" src="assets/profile/portfolio-v8-mobile.svg" alt="Portfolio"/></picture></a> <a href="https://www.linkedin.com/in/shaikamairahmed/"><picture><source media="(min-width: 900px)" srcset="assets/profile/linkedin-green-v11.svg"/><img width="49%" src="assets/profile/linkedin-green-v11-mobile.svg" alt="LinkedIn"/></picture></a></p>
 
@@ -30,7 +30,7 @@
 
 <!-- CALENDAR:START -->
 
-**100 contributions in the last 6 months**
+**101 contributions in the last 6 months**
 
 <p align="center"><picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/contributions-v8-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/contributions-v8-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/contributions-v8-mobile-dark.svg"/><img width="100%" src="assets/profile/contributions-v8-mobile-light.svg" alt="Daily contributions over the last six months"/></picture></p>
 
