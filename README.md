@@ -8,7 +8,7 @@ Computer Science undergraduate and SOC Analyst, interested in building reliable 
 
 <!-- REPOS:START -->
 
-<p align="center"><a href="https://github.com/techwithamair/hackerdigest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/repo-1-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="assets/profile/repo-1-light.svg"/><img width="360" src="assets/profile/repo-1-light.svg" alt="techwithamair/hackerdigest"/></picture></a> <a href="https://github.com/techwithamair/gitgauge"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/profile/repo-2-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="assets/profile/repo-2-light.svg"/><img width="360" src="assets/profile/repo-2-light.svg" alt="techwithamair/gitgauge"/></picture></a></p>
+<p align="center"><a href="https://github.com/techwithamair/hackerdigest"><picture><source media="(min-width: 1280px) and (prefers-color-scheme: dark)" srcset="assets/profile/repo-1-wide-dark.svg"/><source media="(min-width: 1280px)" srcset="assets/profile/repo-1-wide-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/repo-1-compact-dark.svg"/><img src="assets/profile/repo-1-compact-light.svg" alt="techwithamair/hackerdigest"/></picture></a> <a href="https://github.com/techwithamair/gitgauge"><picture><source media="(min-width: 1280px) and (prefers-color-scheme: dark)" srcset="assets/profile/repo-2-wide-dark.svg"/><source media="(min-width: 1280px)" srcset="assets/profile/repo-2-wide-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/repo-2-compact-dark.svg"/><img src="assets/profile/repo-2-compact-light.svg" alt="techwithamair/gitgauge"/></picture></a></p>
 
 <!-- REPOS:END -->
 
@@ -30,7 +30,7 @@ Computer Science undergraduate and SOC Analyst, interested in building reliable 
 
 <!-- CALENDAR:START -->
 
-**98 contributions in the last 6 months**
+**99 contributions in the last 6 months**
 
 <p align="center"><picture><source media="(min-width: 900px) and (prefers-color-scheme: dark)" srcset="assets/profile/contributions-v8-dark.svg"/><source media="(min-width: 900px)" srcset="assets/profile/contributions-v8-light.svg"/><source media="(prefers-color-scheme: dark)" srcset="assets/profile/contributions-v8-mobile-dark.svg"/><img width="100%" src="assets/profile/contributions-v8-mobile-light.svg" alt="Daily contributions over the last six months"/></picture></p>
 
@@ -40,10 +40,10 @@ Computer Science undergraduate and SOC Analyst, interested in building reliable 
 
 <!-- ACTIVITY:START -->
 
+- **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`f3a8f3b`](https://github.com/techwithamair/techwithamair/commit/f3a8f3bc32ab7fc68aec32d329f3f86f449f4912)
+- **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`a91e4dc`](https://github.com/techwithamair/techwithamair/commit/a91e4dce652cb847aae5e914b6e27547b2ccb424)
 - **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`f0fa0c9`](https://github.com/techwithamair/techwithamair/commit/f0fa0c9a2154a197f28f4e43c681098d65a022e0)
 - **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`04f36fb`](https://github.com/techwithamair/techwithamair/commit/04f36fb2e9174f70da6506b4d0fa888e619528e5)
 - **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`1f9d411`](https://github.com/techwithamair/techwithamair/commit/1f9d411470ed05e34d6320677a361ef28e5033a7)
-- **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`f3e0ba9`](https://github.com/techwithamair/techwithamair/commit/f3e0ba973ba62f9ef7654f930552a2f1dbdd0564)
-- **2026-12-18** · [techwithamair/techwithamair](https://github.com/techwithamair/techwithamair) — Pushed commits to main · [`0329d95`](https://github.com/techwithamair/techwithamair/commit/0329d9533f01e658f10e0ef3748bb88c7c5ceb87)
 
 <!-- ACTIVITY:END -->
